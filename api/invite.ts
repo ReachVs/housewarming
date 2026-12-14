@@ -262,11 +262,6 @@ export async function GET(request: Request): Promise<Response> {
         "</head>",
         `    <script>window.__INVITE_GUEST__ = ${safeJson};${idAssignment}</script>\n  </head>`,
       )
-    } else {
-      html = html.replace(
-        "</head>",
-        `    <script>(function(){try{var id=sessionStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){window.location.replace("/invite/"+encodeURIComponent(id));}}catch(e){}})();</script>\n  </head>`,
-      )
     }
 
     return new Response(html, {

@@ -19,15 +19,27 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ពិធីឡើងគេហដ្ឋានថ្មី" />
     <meta property="og:title" content="ពិធីឡើងគេហដ្ឋានថ្មី" />
-    <meta property="og:description" content="សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦" />
+    <meta property="og:description" content="សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃចន្ទ ទី៨ ខែមីនា ឆ្នាំ២០២៧" />
     <meta property="og:image" content="/assets/og-cover.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ពិធីឡើងគេហដ្ឋានថ្មី" />
-    <meta name="twitter:description" content="សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦" />
+    <meta name="twitter:description" content="សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃចន្ទ ទី៨ ខែមីនា ឆ្នាំ២០២៧" />
     <meta name="twitter:image" content="/assets/og-cover.jpg" />
     <!-- OG_META_END -->
+    <script>
+      (function () {
+        try {
+          if (location.pathname === "/" && !location.search) {
+            var id = sessionStorage.getItem("hw_last_invite_id");
+            if (id && /^[a-z0-9_-]{1,32}$/i.test(id)) {
+              location.replace("/invite/" + encodeURIComponent(id));
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
