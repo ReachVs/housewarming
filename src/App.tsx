@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { CoverflowGallery } from "./components/CoverflowGallery"
 import { FallingPetals } from "./components/FallingPetals"
 import { GoldCoupleMark } from "./components/GoldCoupleMark"
+import { GuestLinksPage } from "./components/GuestLinksPage"
 import { IntroSequence } from "./components/IntroSequence"
 import { KbachButton } from "./components/KbachButton"
 import { Reveal } from "./components/Reveal"
@@ -11,6 +12,7 @@ import {
   ScrollProgressBar,
   ScrollShimmerImage,
 } from "./components/ScrollLoading"
+import { resolveGuestNameFromLocation } from "./utils/guestLookup"
 import {
   CALENDAR_URL,
   COPY,
@@ -38,7 +40,8 @@ const WAVE_LEFT_PATH =
 
 const DiamondDivider = AnimatedDiamondDivider
 
-function App() {
+function InvitationApp() {
+  const [guestName] = useState(() => resolveGuestNameFromLocation())
   const [language, setLanguage] = useState<Language>("kh")
   const [showIntro, setShowIntro] = useState(true)
   const [introKey, setIntroKey] = useState(0)
@@ -237,6 +240,7 @@ function App() {
         <IntroSequence
           key={introKey}
           language={language}
+          guestName={guestName}
           onInteract={unlockMusicFromGesture}
           onComplete={() => setShowIntro(false)}
         />
@@ -401,7 +405,7 @@ function App() {
             />
             <span
               className="glint-text mt-1.5 px-2"
-              data-glint={COPY.kh.guestName}
+              data-glint={guestName}
               style={{
                 fontFamily: "Moul, serif",
                 fontSize: "clamp(16px, 4.4vw, 23px)",
@@ -409,7 +413,7 @@ function App() {
                 color: "rgb(110, 59, 72)",
               }}
             >
-              {COPY.kh.guestName}
+              {guestName}
             </span>
             <span
               className="h-px w-32 sm:w-44"
@@ -1035,6 +1039,18 @@ function App() {
       )}
     </div>
   )
+}
+
+function App() {
+  const isGuestsRoute =
+    typeof window !== "undefined" &&
+    window.location.pathname.replace(/\/+$/, "") === "/guests"
+
+  if (isGuestsRoute) {
+    return <GuestLinksPage />
+  }
+
+  return <InvitationApp />
 }
 
 export default App

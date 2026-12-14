@@ -3,6 +3,7 @@ import { COPY, GALLERY_PHOTOS, Language } from "../data/invitationData"
 
 interface IntroSequenceProps {
   language: Language
+  guestName: string
   onInteract?: () => void
   onComplete: () => void
 }
@@ -91,7 +92,12 @@ function IntroDivider({ active }: { active: boolean }) {
   )
 }
 
-export function IntroSequence({ language, onInteract, onComplete }: IntroSequenceProps) {
+export function IntroSequence({
+  language,
+  guestName,
+  onInteract,
+  onComplete,
+}: IntroSequenceProps) {
   const kh = language === "kh"
   const t = COPY[language]
 
@@ -300,7 +306,7 @@ export function IntroSequence({ language, onInteract, onComplete }: IntroSequenc
             ))}
             <h2
               className="glint-text relative text-xl leading-relaxed sm:text-2xl"
-              data-glint={COPY.kh.guestName}
+              data-glint={guestName}
               style={{
                 fontFamily: "Moul, serif",
                 backgroundImage: "var(--scratch-gold)",
@@ -310,7 +316,7 @@ export function IntroSequence({ language, onInteract, onComplete }: IntroSequenc
                 filter: "drop-shadow(0 2px 6px rgba(167, 122, 38, 0.22))",
               }}
             >
-              {COPY.kh.guestName}
+              {guestName}
             </h2>
           </div>
 
