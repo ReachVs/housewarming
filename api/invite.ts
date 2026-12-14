@@ -140,7 +140,7 @@ function buildNotFoundResponse(): Response {
     <a id="invite-home-link" href="/">ទៅកាន់ធៀបអញ្ជើញ / Go to Invitation</a>
   </main>
   <script>
-    (function(){try{var id=localStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){var a=document.getElementById("invite-home-link");if(a){a.href="/invite/"+encodeURIComponent(id);a.textContent="ត្រឡប់ទៅធៀបអញ្ជើញរបស់អ្នក / Return to Your Invitation";}}}catch(e){}})();
+    (function(){try{localStorage.removeItem("${LAST_INVITE_STORAGE_KEY}");var id=sessionStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){var a=document.getElementById("invite-home-link");if(a){a.href="/invite/"+encodeURIComponent(id);a.textContent="ត្រឡប់ទៅធៀបអញ្ជើញរបស់អ្នក / Return to Your Invitation";}}}catch(e){}})();
   </script>
 </body>
 </html>`
@@ -255,8 +255,8 @@ export async function GET(request: Request): Promise<Response> {
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029")
       const idAssignment = matchedId
-        ? ` window.__INVITE_ID__ = ${JSON.stringify(matchedId)};`
-        : ""
+        ? ` window.__INVITE_ID__ = ${JSON.stringify(matchedId)}; try{localStorage.removeItem("${LAST_INVITE_STORAGE_KEY}"); sessionStorage.setItem("${LAST_INVITE_STORAGE_KEY}", ${JSON.stringify(matchedId)});}catch(e){}`
+        : ` try{localStorage.removeItem("${LAST_INVITE_STORAGE_KEY}"); sessionStorage.removeItem("${LAST_INVITE_STORAGE_KEY}");}catch(e){}`
       html = html.replace(
         "</head>",
         `    <script>window.__INVITE_GUEST__ = ${safeJson};${idAssignment}</script>\n  </head>`,

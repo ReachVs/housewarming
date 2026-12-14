@@ -28,7 +28,8 @@ export function resolveGuestNameFromLocation(): string {
     typeof window.__INVITE_ID__ === "string" ? window.__INVITE_ID__.trim() : ""
   if (injectedId && /^[a-z0-9_-]{1,32}$/i.test(injectedId)) {
     try {
-      window.localStorage.setItem(LAST_INVITE_STORAGE_KEY, injectedId)
+      window.localStorage.removeItem(LAST_INVITE_STORAGE_KEY)
+      window.sessionStorage.setItem(LAST_INVITE_STORAGE_KEY, injectedId)
     } catch {
       // Ignore storage restrictions (e.g. private browsing)
     }
