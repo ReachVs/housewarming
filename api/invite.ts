@@ -105,6 +105,19 @@ export async function GET(request: Request): Promise<Response> {
     html = html.replace(/<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/, ogBlock)
     html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
 
+    if (guestName) {
+      const safeJson = JSON.stringify(guestName)
+        .replace(/</g, "\\u003c")
+        .replace(/>/g, "\\u003e")
+        .replace(/&/g, "\\u0026")
+        .replace(/\u2028/g, "\\u2028")
+        .replace(/\u2029/g, "\\u2029")
+      html = html.replace(
+        "</head>",
+        `    <script>window.__INVITE_GUEST__ = ${safeJson};</script>\n  </head>`,
+      )
+    }
+
     return new Response(html, {
       status: 200,
       headers: {

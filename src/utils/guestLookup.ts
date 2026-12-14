@@ -1,4 +1,3 @@
-import guestsData from "../data/guests.json"
 import { COPY } from "../data/invitationData"
 
 export interface GuestEntry {
@@ -6,34 +5,26 @@ export interface GuestEntry {
   name: string
 }
 
-export const GUESTS: GuestEntry[] = guestsData as GuestEntry[]
-
-const GUEST_MAP = new Map(GUESTS.map((g) => [g.id.toLowerCase(), g.name]))
+declare global {
+  interface Window {
+    __INVITE_GUEST__?: string
+  }
+}
 
 /**
- * Resolves the personalized guest name from:
- * 1. /invite/:code  (clean short link)
- * 2. /?g=:code      (query short link)
- * 3. /?guest=...    (ad-hoc custom name)
+ * Resolves the personalized guest name for the public invitation page without
+ * bundling the full guest list into client-side JavaScript:
+ * 1. window.__INVITE_GUEST__ (injected server-side by api/invite.ts for /invite/:code and /?g=:code)
+ * 2. /?guest=...             (ad-hoc custom name)
  * Falls back to COPY.kh.guestName if none provided.
  */
 export function resolveGuestNameFromLocation(): string {
   if (typeof window === "undefined") return COPY.kh.guestName
 
-  const pathMatch = window.location.pathname.match(/^\/invite\/([^/]+)\/?$/i)
-  if (pathMatch) {
-    const code = decodeURIComponent(pathMatch[1]).trim().toLowerCase()
-    const found = GUEST_MAP.get(code)
-    if (found) return found
-  }
+  const injected = typeof window.__INVITE_GUEST__ === "string" ? window.__INVITE_GUEST__.trim() : ""
+  if (injected) return injected.slice(0, 140)
 
   const params = new URLSearchParams(window.location.search)
-  const qCode = (params.get("code") ?? params.get("g"))?.trim().toLowerCase()
-  if (qCode) {
-    const found = GUEST_MAP.get(qCode)
-    if (found) return found
-  }
-
   const direct = params.get("guest")?.trim()
   if (direct) return direct.slice(0, 140)
 

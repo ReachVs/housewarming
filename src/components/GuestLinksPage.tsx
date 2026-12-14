@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from "react"
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import {
   buildCustomInviteUrl,
   buildGuestInviteUrl,
-  GUESTS,
+  type GuestEntry,
 } from "../utils/guestLookup"
+import { getHighlightSegments, searchGuests } from "../utils/guestSearch"
 
 const SENT_STORAGE_KEY = "housewarming_sent_guests_v1"
+
+type AuthState = "checking" | "locked" | "authenticated" | "unconfigured"
+type StatusFilter = "all" | "unsent" | "sent"
+type SortMode = "default" | "name" | "unsent-first"
 
 function loadSentIds(): Set<string> {
   try {
@@ -18,12 +23,136 @@ function loadSentIds(): Set<string> {
   }
 }
 
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const segments = useMemo(() => getHighlightSegments(text, query), [text, query])
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.highlighted ? (
+          <mark
+            key={idx}
+            className="rounded bg-[#e8c673]/55 px-0.5 text-[#5b2a37]"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        ),
+      )}
+    </>
+  )
+}
+
 export function GuestLinksPage() {
+  const [authState, setAuthState] = useState<AuthState>("checking")
+  const [guests, setGuests] = useState<GuestEntry[]>([])
+  const [passcode, setPasscode] = useState("")
+  const [showPasscode, setShowPasscode] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [authError, setAuthError] = useState<string | null>(null)
+
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState<"all" | "unsent" | "sent">("all")
+  const [filter, setFilter] = useState<StatusFilter>("all")
+  const [sortMode, setSortMode] = useState<SortMode>("default")
   const [sentIds, setSentIds] = useState<Set<string>>(() => loadSentIds())
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [customName, setCustomName] = useState("")
+
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const passcodeInputRef = useRef<HTMLInputElement>(null)
+
+  // Ensure search engines never index the /guests page
+  useEffect(() => {
+    const meta = document.createElement("meta")
+    meta.name = "robots"
+    meta.content = "noindex, nofollow, noarchive"
+    document.head.appendChild(meta)
+    return () => {
+      document.head.removeChild(meta)
+    }
+  }, [])
+
+  // Check existing server session cookie on mount
+  useEffect(() => {
+    let cancelled = false
+    const checkSession = async () => {
+      try {
+        const res = await fetch("/api/guests", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        })
+        const data = (await res.json().catch(() => ({}))) as {
+          authenticated?: boolean
+          configured?: boolean
+          guests?: GuestEntry[]
+          error?: string
+        }
+        if (cancelled) return
+
+        if (res.status === 503 || data.configured === false) {
+          setAuthState("unconfigured")
+          setAuthError(
+            data.error ||
+              "Server passcode is not configured. Set GUESTS_PASSCODE in Vercel environment variables.",
+          )
+          return
+        }
+
+        if (res.ok && data.authenticated && Array.isArray(data.guests)) {
+          setGuests(data.guests)
+          setAuthState("authenticated")
+          return
+        }
+
+        setAuthState("locked")
+      } catch {
+        if (!cancelled) {
+          setAuthState("locked")
+          setAuthError("Unable to reach authentication server. Please try again.")
+        }
+      }
+    }
+    void checkSession()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Focus passcode input when locked
+  useEffect(() => {
+    if (authState === "locked") {
+      passcodeInputRef.current?.focus()
+    }
+  }, [authState])
+
+  // Keyboard shortcuts for search ("/" or Cmd/Ctrl+K to focus, Esc to clear)
+  useEffect(() => {
+    if (authState !== "authenticated") return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const isTypingField =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+        searchInputRef.current?.select()
+        return
+      }
+
+      if (e.key === "/" && !isTypingField) {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [authState])
 
   useEffect(() => {
     try {
@@ -33,16 +162,109 @@ export function GuestLinksPage() {
     }
   }, [sentIds])
 
+  const handleUnlock = async (e: FormEvent) => {
+    e.preventDefault()
+    const trimmed = passcode.trim()
+    if (!trimmed || submitting) return
+
+    setSubmitting(true)
+    setAuthError(null)
+    try {
+      const res = await fetch("/api/guests", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ passcode: trimmed }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        authenticated?: boolean
+        configured?: boolean
+        guests?: GuestEntry[]
+        error?: string
+        remainingAttempts?: number
+      }
+
+      if (res.status === 503 || data.configured === false) {
+        setAuthState("unconfigured")
+        setAuthError(
+          data.error ||
+            "Server passcode is not configured. Set GUESTS_PASSCODE in Vercel environment variables.",
+        )
+        return
+      }
+
+      if (res.ok && data.authenticated && Array.isArray(data.guests)) {
+        setGuests(data.guests)
+        setPasscode("")
+        setAuthState("authenticated")
+        return
+      }
+
+      setAuthError(data.error || "Incorrect passcode. Please try again.")
+      setPasscode("")
+      passcodeInputRef.current?.focus()
+    } catch {
+      setAuthError("Network error while verifying passcode. Please try again.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleLock = async () => {
+    try {
+      await fetch("/api/guests", {
+        method: "DELETE",
+        credentials: "same-origin",
+      })
+    } catch {
+      // Proceed to clear local state regardless
+    }
+    setGuests([])
+    setQuery("")
+    setPasscode("")
+    setAuthError(null)
+    setAuthState("locked")
+  }
+
+  const counts = useMemo(() => {
+    let sent = 0
+    for (const g of guests) {
+      if (sentIds.has(g.id)) sent++
+    }
+    return {
+      all: guests.length,
+      sent,
+      unsent: guests.length - sent,
+    }
+  }, [guests, sentIds])
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return GUESTS.filter((g) => {
-      const isSent = sentIds.has(g.id)
+    const matches = searchGuests(guests, query)
+    const statusFiltered = matches.filter(({ guest }) => {
+      const isSent = sentIds.has(guest.id)
       if (filter === "sent" && !isSent) return false
       if (filter === "unsent" && isSent) return false
-      if (!q) return true
-      return g.id.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)
+      return true
     })
-  }, [query, filter, sentIds])
+
+    // When a search query is active, keep relevance ranking unless user explicitly sorts
+    if (query.trim() && sortMode === "default") {
+      return statusFiltered.map((m) => m.guest)
+    }
+
+    const list = statusFiltered.map((m) => m.guest)
+    if (sortMode === "name") {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name, "km"))
+    }
+    if (sortMode === "unsent-first") {
+      return [...list].sort((a, b) => {
+        const aSent = sentIds.has(a.id) ? 1 : 0
+        const bSent = sentIds.has(b.id) ? 1 : 0
+        return aSent - bSent
+      })
+    }
+    return list
+  }, [guests, query, filter, sortMode, sentIds])
 
   const copyText = async (key: string, text: string, markId?: string) => {
     try {
@@ -80,24 +302,180 @@ export function GuestLinksPage() {
 
   const customUrl = customName.trim() ? buildCustomInviteUrl(customName) : ""
 
+  const pageBackgroundStyle = {
+    background:
+      "linear-gradient(180deg, rgb(251, 247, 239) 0%, rgb(249, 241, 234) 55%, rgb(243, 223, 221) 100%)",
+    color: "#6e3b48",
+  }
+
+  // Checking session spinner
+  if (authState === "checking") {
+    return (
+      <div
+        className="flex min-h-dvh w-full items-center justify-center px-4"
+        style={pageBackgroundStyle}
+      >
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="size-9 animate-spin rounded-full border-2 border-[#a77a26]/30 border-t-[#a77a26]" />
+          <p className="text-sm font-medium text-[#6e3b48]/80">
+            កំពុងផ្ទៀងផ្ទាត់សិទ្ធិចូលប្រើ... / Verifying access...
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Locked or Unconfigured Security Gate
+  if (authState === "locked" || authState === "unconfigured") {
+    return (
+      <div
+        className="flex min-h-dvh w-full items-center justify-center px-4 py-10"
+        style={pageBackgroundStyle}
+      >
+        <div className="w-full max-w-md rounded-3xl border border-[#a77a26]/30 bg-white/85 p-6 shadow-lg backdrop-blur-md sm:p-8">
+          <div className="flex flex-col items-center text-center">
+            <div className="grid size-14 place-items-center rounded-2xl border border-[#a77a26]/30 bg-[#fbf7ef] text-[#94661c] shadow-xs">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-7"
+              >
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                <circle cx="12" cy="16" r="1" fill="currentColor" />
+              </svg>
+            </div>
+
+            <h1
+              className="mt-4 text-xl sm:text-2xl"
+              style={{ fontFamily: "Moul, serif", color: "#94661c" }}
+            >
+              សិទ្ធិចូលប្រើម្ចាស់កម្មវិធី
+            </h1>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#6e3b48]/80 sm:text-sm">
+              Host-only access · Enter the passcode to manage guest invitations.
+            </p>
+          </div>
+
+          {authState === "unconfigured" ? (
+            <div className="mt-6 rounded-2xl border border-amber-600/30 bg-amber-50/90 p-4 text-xs leading-relaxed text-amber-950">
+              <p className="font-semibold">Passcode not configured on server</p>
+              <p className="mt-1 opacity-90">{authError}</p>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleUnlock(e)} className="mt-6 space-y-4">
+              <div>
+                <label
+                  htmlFor="guests-passcode"
+                  className="mb-1.5 block text-xs font-semibold text-[#6e3b48]"
+                >
+                  លេខសម្ងាត់ / Passcode
+                </label>
+                <div className="relative">
+                  <input
+                    id="guests-passcode"
+                    ref={passcodeInputRef}
+                    type={showPasscode ? "text" : "password"}
+                    autoComplete="current-password"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={256}
+                    value={passcode}
+                    onChange={(e) => {
+                      setPasscode(e.target.value)
+                      if (authError) setAuthError(null)
+                    }}
+                    placeholder="បញ្ចូលលេខសម្ងាត់... / Enter passcode"
+                    className="w-full rounded-xl border border-[#a77a26]/35 bg-white py-2.5 pl-3.5 pr-16 text-sm text-[#6e3b48] placeholder:text-[#6e3b48]/45 focus:border-[#a77a26] focus:ring-2 focus:ring-[#a77a26]/20 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPasscode((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg px-2 py-1 text-xs font-medium text-[#94661c] hover:bg-[#fbf7ef]"
+                  >
+                    {showPasscode ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {authError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-500/30 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                >
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!passcode.trim() || submitting}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#a77a26] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#94661c] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {submitting ? (
+                  <>
+                    <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    Verifying...
+                  </>
+                ) : (
+                  "ដោះសោ / Unlock Guest List"
+                )}
+              </button>
+            </form>
+          )}
+
+          <div className="mt-6 text-center">
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6e3b48]/75 transition hover:text-[#6e3b48]"
+            >
+              ← ត្រឡប់ទៅធៀបអញ្ជើញ / Back to Invitation
+            </a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div
-      className="min-h-dvh w-full px-4 py-8 sm:px-6"
-      style={{
-        background:
-          "linear-gradient(180deg, rgb(251, 247, 239) 0%, rgb(249, 241, 234) 55%, rgb(243, 223, 221) 100%)",
-        color: "#6e3b48",
-      }}
-    >
+    <div className="min-h-dvh w-full px-4 py-8 sm:px-6" style={pageBackgroundStyle}>
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Header */}
         <header className="flex flex-col items-center text-center">
-          <a
-            href="/"
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#a77a26]/35 bg-white/70 px-3.5 py-1 text-xs font-medium text-[#6e3b48] transition hover:bg-white"
-          >
-            ← ត្រឡប់ទៅធៀបអញ្ជើញ / Back to Invitation
-          </a>
+          <div className="mb-3 flex w-full items-center justify-between gap-2">
+            <a
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#a77a26]/35 bg-white/75 px-3.5 py-1.5 text-xs font-medium text-[#6e3b48] transition hover:bg-white"
+            >
+              ← ត្រឡប់ទៅធៀបអញ្ជើញ / Invitation
+            </a>
+            <button
+              type="button"
+              onClick={() => void handleLock()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#6e3b48]/25 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-[#6e3b48] transition hover:bg-white"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-3.5"
+              >
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+              ចាក់សោ / Lock
+            </button>
+          </div>
           <h1
             className="text-2xl sm:text-3xl"
             style={{ fontFamily: "Moul, serif", color: "#94661c" }}
@@ -105,7 +483,7 @@ export function GuestLinksPage() {
             បញ្ជីតំណភ្ជាប់ភ្ញៀវកិត្តិយស
           </h1>
           <p className="mt-1 text-xs opacity-80 sm:text-sm">
-            Guest Invite Links Manager · Sent {sentIds.size} / {GUESTS.length}
+            Guest Invite Links Manager · Sent {counts.sent} / {counts.all}
           </p>
         </header>
 
@@ -148,30 +526,126 @@ export function GuestLinksPage() {
           </div>
         </section>
 
-        {/* Search & Filter */}
-        <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ស្វែងរកឈ្មោះ ឬ លេខកូដ... / Search name or ID"
-            className="w-full rounded-xl border border-[#a77a26]/30 bg-white/85 px-3.5 py-2 text-sm text-[#6e3b48] placeholder:text-[#6e3b48]/45 focus:border-[#a77a26] focus:outline-none sm:max-w-xs"
-          />
-          <div className="inline-flex rounded-xl border border-[#a77a26]/25 bg-white/70 p-1 text-xs font-semibold">
-            {(["all", "unsent", "sent"] as const).map((tab) => (
+        {/* Guest Name Search Engine */}
+        <section
+          aria-label="Guest search engine"
+          className="space-y-3 rounded-2xl border border-[#a77a26]/30 bg-white/80 p-4 shadow-sm backdrop-blur-sm"
+        >
+          <div className="relative">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-[#94661c]/75"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              ref={searchInputRef}
+              type="text"
+              role="searchbox"
+              aria-label="Search guest name or ID"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault()
+                  setQuery("")
+                }
+              }}
+              placeholder="ស្វែងរកឈ្មោះភ្ញៀវ ឬ លេខកូដ (ឧ. សុខ, លីហ្សា, 006)... / Search guest name or ID"
+              className="w-full rounded-xl border border-[#a77a26]/35 bg-white py-2.5 pl-10 pr-20 text-sm text-[#6e3b48] placeholder:text-[#6e3b48]/45 focus:border-[#a77a26] focus:ring-2 focus:ring-[#a77a26]/20 focus:outline-none"
+            />
+            {query ? (
               <button
-                key={tab}
                 type="button"
-                onClick={() => setFilter(tab)}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 capitalize transition ${
-                  filter === tab
-                    ? "bg-[#a77a26] text-white shadow-xs"
-                    : "text-[#6e3b48] hover:bg-[#fbf7ef]"
-                }`}
+                onClick={() => {
+                  setQuery("")
+                  searchInputRef.current?.focus()
+                }}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg bg-[#6e3b48]/10 px-2 py-1 text-xs font-semibold text-[#6e3b48] transition hover:bg-[#6e3b48]/20"
               >
-                {tab}
+                × Clear
               </button>
-            ))}
+            ) : (
+              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-[#a77a26]/30 bg-[#fbf7ef] px-1.5 py-0.5 text-[11px] font-medium text-[#94661c] sm:inline-block">
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex rounded-xl border border-[#a77a26]/25 bg-[#fbf7ef]/80 p-1 text-xs font-semibold">
+              {(
+                [
+                  ["all", "All", counts.all],
+                  ["unsent", "Unsent", counts.unsent],
+                  ["sent", "Sent", counts.sent],
+                ] as const
+              ).map(([tab, label, count]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 transition ${
+                    filter === tab
+                      ? "bg-[#a77a26] text-white shadow-xs"
+                      : "text-[#6e3b48] hover:bg-white"
+                  }`}
+                >
+                  {label}{" "}
+                  <span
+                    className={`ml-0.5 text-[11px] ${
+                      filter === tab ? "text-white/85" : "text-[#6e3b48]/60"
+                    }`}
+                  >
+                    ({count})
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <label htmlFor="guest-sort" className="text-[#6e3b48]/70">
+                Sort:
+              </label>
+              <select
+                id="guest-sort"
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                className="cursor-pointer rounded-lg border border-[#a77a26]/30 bg-white px-2.5 py-1.5 text-xs font-medium text-[#6e3b48] focus:border-[#a77a26] focus:outline-none"
+              >
+                <option value="default">{query.trim() ? "Best match" : "Default #"}</option>
+                <option value="name">Name (A–Z)</option>
+                <option value="unsent-first">Unsent first</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between text-xs text-[#6e3b48]/75">
+            <span>
+              Showing <strong className="text-[#6e3b48]">{filtered.length}</strong> of{" "}
+              <strong className="text-[#6e3b48]">{guests.length}</strong> guests
+              {query.trim() ? ` for “${query.trim()}”` : ""}
+            </span>
+            {(query.trim() || filter !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("")
+                  setFilter("all")
+                }}
+                className="cursor-pointer font-semibold text-[#94661c] hover:underline"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         </section>
 
@@ -194,7 +668,7 @@ export function GuestLinksPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="rounded-md bg-[#a77a26]/15 px-2 py-0.5 text-[11px] font-bold text-[#94661c]">
-                      #{guest.id}
+                      #<HighlightedText text={guest.id} query={query} />
                     </span>
                     <button
                       type="button"
@@ -209,7 +683,7 @@ export function GuestLinksPage() {
                     </button>
                   </div>
                   <p className="mt-1.5 truncate text-base font-semibold text-[#6e3b48]">
-                    {guest.name}
+                    <HighlightedText text={guest.name} query={query} />
                   </p>
                   <p className="mt-0.5 truncate text-xs text-[#6e3b48]/60">{url}</p>
                 </div>
@@ -245,7 +719,21 @@ export function GuestLinksPage() {
           })}
 
           {filtered.length === 0 && (
-            <p className="py-10 text-center text-sm opacity-70">No guests match your filter.</p>
+            <div className="rounded-2xl border border-dashed border-[#a77a26]/30 bg-white/60 px-6 py-10 text-center">
+              <p className="text-sm font-medium text-[#6e3b48]">
+                រកមិនឃើញភ្ញៀវដែលត្រូវនឹងការស្វែងរកទេ / No guests match “{query.trim() || filter}”.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("")
+                  setFilter("all")
+                }}
+                className="mt-3 cursor-pointer rounded-xl border border-[#a77a26]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#94661c] transition hover:bg-[#fbf7ef]"
+              >
+                Show all guests
+              </button>
+            </div>
           )}
         </section>
 
