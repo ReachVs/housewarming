@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+:root {
+  --scratch-gold: linear-gradient(180deg, #d9ae48 0%, #b7842a 50%, #8a5f19 100%);
+  --scratch-accent: #a77a26;
+  --scratch-line: rgba(167, 122, 38, 0.7);
+  --scratch-track: rgba(167, 122, 38, 0.22);
+  --scratch-ink: #6e3b48;
+  --scratch-ink-soft: rgba(110, 59, 72, 0.85);
+  --scratch-shadow: rgba(111, 85, 39, 0.15);
+  --scratch-ring-fill: rgba(255, 255, 255, 0.5);
+  --scratch-font: "Noto Sans Khmer", "Inter", sans-serif;
+  --gold-heading: #94661c;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    color: var(--scratch-ink);
+    font-family: var(--scratch-font);
+    background: linear-gradient(135deg, #fdf2f8 0%, #fefce8 100%);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--scratch-accent);
+    outline-offset: 2px;
+  }
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* 3D Falling Rose Petal Animations */
+@keyframes petal-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(100dvh + 4rem));
+  }
+}
+
+@keyframes petal-sway {
+  0% {
+    translate: -16px;
+  }
+  100% {
+    translate: 16px;
+  }
+}
+
+@keyframes petal-tumble {
+  0% {
+    transform: rotate3d(var(--petal-axis), 0deg);
+  }
+  100% {
+    transform: rotate3d(var(--petal-axis), 360deg);
+  }
+}
+
+/* Entry Animations */
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fade-in {
+  opacity: 0;
+  animation: 1s ease-out forwards fade-in;
+}
+
+.animate-fade-in-up {
+  opacity: 0;
+  animation: 1s ease-out forwards fade-in-up;
+}
+
+.animation-delay-300 {
+  animation-delay: 0.3s;
+}
+
+.animation-delay-500 {
+  animation-delay: 0.5s;
+}
+
+.animation-delay-700 {
+  animation-delay: 0.7s;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 5s linear infinite;
+}
+
+/* Scroll-triggered Reveal Transitions */
+.reveal-blur-up {
+  opacity: 0;
+  transform: translateY(18px);
+  filter: blur(4px);
+  transition: opacity 0.75s ease-out, transform 0.75s ease-out, filter 0.75s ease-out;
+}
+.reveal-blur-up.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.reveal-fade-up {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+.reveal-fade-up.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-scale {
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.65s ease-out, transform 0.65s ease-out;
+}
+.reveal-scale.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.reveal-left {
+  opacity: 0;
+  transform: translateX(-24px);
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+.reveal-left.is-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.reveal-right {
+  opacity: 0;
+  transform: translateX(24px);
+  transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+}
+.reveal-right.is-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-blur-up,
+  .reveal-fade-up,
+  .reveal-scale,
+  .reveal-left,
+  .reveal-right {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  .animate-fade-in,
+  .animate-fade-in-up {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
