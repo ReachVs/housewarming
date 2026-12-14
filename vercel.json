@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/invite.ts": {
+      "includeFiles": "{dist/index.html,src/data/guests.json}"
+    }
+  },
   "rewrites": [
     { "source": "/", "destination": "/api/invite" },
     { "source": "/invite/:code", "destination": "/api/invite?code=:code" },

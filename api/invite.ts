@@ -1,16 +1,26 @@
-import guests from "../src/data/guests.json"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 
 interface GuestRecord {
   id: string
   name: string
 }
 
-const GUEST_LIST = guests as GuestRecord[]
-const GUEST_BY_ID = new Map(GUEST_LIST.map((g) => [g.id.toLowerCase(), g.name]))
-
 const SITE_NAME = "ពិធីឡើងគេហដ្ឋានថ្មី"
 const DEFAULT_TITLE = "ពិធីឡើងគេហដ្ឋានថ្មី"
 const DEFAULT_DESCRIPTION = "សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦"
+
+function loadGuestMap(): Map<string, string> {
+  try {
+    const raw = readFileSync(join(process.cwd(), "src/data/guests.json"), "utf8")
+    const list = JSON.parse(raw) as GuestRecord[]
+    return new Map(list.map((g) => [String(g.id).trim().toLowerCase(), String(g.name)]))
+  } catch {
+    return new Map()
+  }
+}
+
+const GUEST_BY_ID = loadGuestMap()
 
 function escapeHtml(value: string): string {
   return value
@@ -21,13 +31,20 @@ function escapeHtml(value: string): string {
 }
 
 function resolveGuestName(url: URL): string | null {
-  const code = url.searchParams.get("code") ?? url.searchParams.get("g")
+  const pathMatch = url.pathname.match(/^\/invite\/([^/]+)\/?$/i)
+  const code =
+    url.searchParams.get("code") ??
+    url.searchParams.get("g") ??
+    (pathMatch ? decodeURIComponent(pathMatch[1]) : null)
+
   if (code) {
     const matched = GUEST_BY_ID.get(code.trim().toLowerCase())
     if (matched) return matched
   }
+
   const direct = url.searchParams.get("guest")?.trim()
   if (direct) return direct.slice(0, 140)
+
   return null
 }
 
@@ -40,8 +57,17 @@ function getOrigin(request: Request, url: URL): string {
   return url.origin
 }
 
-export default {
-  async fetch(request: Request): Promise<Response> {
+async function loadIndexHtml(origin: string): Promise<string> {
+  try {
+    return readFileSync(join(process.cwd(), "dist/index.html"), "utf8")
+  } catch {
+    const res = await fetch(`${origin}/index.html`)
+    return await res.text()
+  }
+}
+
+export async function GET(request: Request): Promise<Response> {
+  try {
     const url = new URL(request.url)
     const origin = getOrigin(request, url)
     const guestName = resolveGuestName(url)
@@ -50,7 +76,6 @@ export default {
     const description = guestName ? `សូមគោរពអញ្ជើញ ${guestName}` : DEFAULT_DESCRIPTION
     const imageUrl = `${origin}/assets/og-cover.jpg`
 
-    // Reconstruct canonical public share URL
     const code = url.searchParams.get("code")
     const shareUrl = code
       ? `${origin}/invite/${encodeURIComponent(code)}`
@@ -76,17 +101,9 @@ export default {
 
     const pageTitle = guestName ? `${title} — ${guestName}` : title
 
-    const assetResponse = await fetch(`${origin}/index.html`)
-    let html = await assetResponse.text()
-
-    html = html.replace(
-      /<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/,
-      ogBlock,
-    )
-    html = html.replace(
-      /<title>[\s\S]*?<\/title>/,
-      `<title>${escapeHtml(pageTitle)}</title>`,
-    )
+    let html = await loadIndexHtml(origin)
+    html = html.replace(/<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/, ogBlock)
+    html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(pageTitle)}</title>`)
 
     return new Response(html, {
       status: 200,
@@ -95,5 +112,11 @@ export default {
         "cache-control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     })
-  },
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error"
+    return new Response(`Invite render error: ${message}`, {
+      status: 500,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    })
+  }
 }
