@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { FallingPetals } from "./components/FallingPetals"
 import { GoldCoupleMark } from "./components/GoldCoupleMark"
 import { KbachButton } from "./components/KbachButton"
@@ -8,7 +8,6 @@ import {
   COPY,
   EVENT_DATE_ISO,
   GALLERY_PHOTOS,
-  INITIAL_WISHES,
   Language,
   MAP_EMBED_URL,
   MAP_URL,
@@ -56,14 +55,11 @@ function DiamondDivider() {
 
 function App() {
   const [language, setLanguage] = useState<Language>("kh")
+  const [opened, setOpened] = useState(false)
   const [musicPlaying, setMusicPlaying] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [khqrCurrency, setKhqrCurrency] = useState<"usd" | "khr">("usd")
   const [lightbox, setLightbox] = useState<number | null>(null)
-  const [wishes, setWishes] = useState(INITIAL_WISHES)
-  const [showWishForm, setShowWishForm] = useState(false)
-  const [attendance, setAttendance] = useState<"yes" | "no">("yes")
-  const [wishSubmitted, setWishSubmitted] = useState(false)
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -72,6 +68,7 @@ function App() {
   })
 
   const audioRef = useRef<HTMLAudioElement>(null)
+  const userPausedRef = useRef(false)
   const kh = language === "kh"
   const t = COPY[language]
 
@@ -91,6 +88,32 @@ function App() {
     const id = window.setInterval(update, 1000)
     return () => window.clearInterval(id)
   }, [])
+
+  // Lock page scroll on cover until visitor taps "Open Invitation"
+  useEffect(() => {
+    if (!opened) {
+      document.body.style.overflow = "hidden"
+    } else {
+      document.body.style.overflow = ""
+    }
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [opened])
+
+  const handleOpenInvitation = () => {
+    setOpened(true)
+    userPausedRef.current = false
+    if (audioRef.current) {
+      void audioRef.current.play().then(
+        () => setMusicPlaying(true),
+        () => setMusicPlaying(false),
+      )
+    }
+    requestAnimationFrame(() => {
+      document.getElementById("invitation")?.scrollIntoView({ behavior: "smooth" })
+    })
+  }
 
   // Fade out hero scroll hint after user scrolls natively
   useEffect(() => {
@@ -118,12 +141,53 @@ function App() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [lightbox])
 
+  // Autoplay background music on load, with first-interaction fallback if blocked by browser
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener("pointerdown", unlock)
+      window.removeEventListener("touchstart", unlock)
+      window.removeEventListener("click", unlock)
+      window.removeEventListener("keydown", unlock)
+    }
+
+    const tryPlay = async () => {
+      if (userPausedRef.current) return
+      try {
+        await audio.play()
+        setMusicPlaying(true)
+        removeUnlockListeners()
+      } catch {
+        // Browser blocked autoplay until first user gesture
+      }
+    }
+
+    const unlock = () => {
+      void tryPlay()
+    }
+
+    window.addEventListener("pointerdown", unlock, { passive: true })
+    window.addEventListener("touchstart", unlock, { passive: true })
+    window.addEventListener("click", unlock, { passive: true })
+    window.addEventListener("keydown", unlock, { passive: true })
+
+    void tryPlay()
+
+    return () => {
+      removeUnlockListeners()
+    }
+  }, [])
+
   const toggleMusic = async () => {
     if (!audioRef.current) return
     if (musicPlaying) {
+      userPausedRef.current = true
       audioRef.current.pause()
       setMusicPlaying(false)
     } else {
+      userPausedRef.current = false
       try {
         await audioRef.current.play()
         setMusicPlaying(true)
@@ -133,31 +197,6 @@ function App() {
     }
   }
 
-  const handleWishSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const name = String(form.get("name") || "").trim()
-    const message = String(form.get("message") || "").trim()
-    if (!name || !message) return
-    const now = new Date()
-    const dd = String(now.getDate()).padStart(2, "0")
-    const mm = String(now.getMonth() + 1).padStart(2, "0")
-    const yyyy = now.getFullYear()
-    const hh = String(now.getHours()).padStart(2, "0")
-    const min = String(now.getMinutes()).padStart(2, "0")
-    const ampm = now.getHours() >= 12 ? "PM" : "AM"
-    setWishes((prev) => [
-      {
-        name,
-        message,
-        timestamp: `${dd}-${mm}-${yyyy} | ${hh}:${min}${ampm}`,
-      },
-      ...prev,
-    ])
-    setWishSubmitted(true)
-    e.currentTarget.reset()
-  }
-
   const formatNum = (n: number) => (kh ? toKhmerDigits(n) : String(n).padStart(2, "0"))
 
   return (
@@ -165,10 +204,13 @@ function App() {
       <audio
         id="welcome-music"
         ref={audioRef}
+        autoPlay
         loop
         preload="auto"
         playsInline
-        src="/assets/wedding.mp3"
+        onPlay={() => setMusicPlaying(true)}
+        onPause={() => setMusicPlaying(false)}
+        src="/assets/The%20World%20Is%20Not%20Enough%20(From%20The%20World%20Is%20Not%20Enough).mp3"
       />
 
       {/* Full-viewport fixed floral paper backdrop — fits every screen from 320px phones to 4K PC */}
@@ -283,20 +325,22 @@ function App() {
               color: "rgb(110, 59, 72)",
             }}
           >
-            {t.mainTitle}
+            {t.heroTitle}
           </h1>
 
-          <p
-            className="mt-2 animate-fade-in-up animation-delay-300 sm:mt-3"
-            style={{
-              fontFamily: "Moul, serif",
-              fontSize: "clamp(13px, 3.6vw, 18px)",
-              lineHeight: 1.9,
-              color: "rgb(110, 59, 72)",
-            }}
-          >
-            {t.subtitle}
-          </p>
+          {t.subtitle && (
+            <p
+              className="mt-2 animate-fade-in-up animation-delay-300 sm:mt-3"
+              style={{
+                fontFamily: "Moul, serif",
+                fontSize: "clamp(13px, 3.6vw, 18px)",
+                lineHeight: 1.9,
+                color: "rgb(110, 59, 72)",
+              }}
+            >
+              {t.subtitle}
+            </p>
+          )}
 
           <div className="mt-6 flex animate-fade-in-up flex-col items-center gap-1 animation-delay-500 sm:mt-8">
             <img
@@ -327,33 +371,44 @@ function App() {
           </div>
         </div>
 
-        {/* Scroll down pill hint with safe-area bottom clearance */}
-        <a
-          href="#invitation"
-          className="relative z-10 transition-all duration-500"
-          style={{
-            marginBottom: "max(11svh, calc(env(safe-area-inset-bottom) + 2rem))",
-            opacity: scrolled ? 0 : 1,
-            transform: scrolled ? "scale(0.92)" : "scale(1)",
-            pointerEvents: scrolled ? "none" : "auto",
-          }}
-        >
-          <div className="flex animate-fade-in-up items-center gap-2.5 rounded-full bg-black/30 px-4 py-2 shadow backdrop-blur-xs animation-delay-700">
-            <img
-              alt=""
-              width={44}
-              height={24}
-              src="/assets/scroll.gif"
-              className="h-6 w-11 object-contain"
-            />
-            <div className="text-left">
-              <span className="block text-sm leading-tight text-white sm:text-base">
-                {t.scrollHintKh}
-              </span>
-              <div className="text-[11px] text-white/90 sm:text-xs">{t.scrollHintSub}</div>
-            </div>
+        {/* Open Invitation CTA before opening; scroll hint afterwards */}
+        {!opened ? (
+          <div
+            className="relative z-10 animate-fade-in-up animation-delay-700"
+            style={{
+              marginBottom: "max(11svh, calc(env(safe-area-inset-bottom) + 2rem))",
+            }}
+          >
+            <KbachButton label={t.openInvitation} onClick={handleOpenInvitation} />
           </div>
-        </a>
+        ) : (
+          <a
+            href="#invitation"
+            className="relative z-10 transition-all duration-500"
+            style={{
+              marginBottom: "max(11svh, calc(env(safe-area-inset-bottom) + 2rem))",
+              opacity: scrolled ? 0 : 1,
+              transform: scrolled ? "scale(0.92)" : "scale(1)",
+              pointerEvents: scrolled ? "none" : "auto",
+            }}
+          >
+            <div className="flex animate-fade-in-up items-center gap-2.5 rounded-full bg-black/30 px-4 py-2 shadow backdrop-blur-xs animation-delay-700">
+              <img
+                alt=""
+                width={44}
+                height={24}
+                src="/assets/scroll.gif"
+                className="h-6 w-11 object-contain"
+              />
+              <div className="text-left">
+                <span className="block text-sm leading-tight text-white sm:text-base">
+                  {t.scrollHintKh}
+                </span>
+                <div className="text-[11px] text-white/90 sm:text-xs">{t.scrollHintSub}</div>
+              </div>
+            </div>
+          </a>
+        )}
       </section>
 
       {/* MAIN RESPONSIVE CONTENT CONTAINER — fluid from 320px phones to wide PC monitors */}
@@ -381,11 +436,11 @@ function App() {
                 color: "var(--gold-heading)",
               }}
             >
-              {t.mainTitle}
+              {t.cardTitle}
             </h2>
           </Reveal>
 
-          {/* Parents Grid */}
+          {/* Hosts Grid */}
           <Reveal
             variant="blur-up"
             delayMs={140}
@@ -403,17 +458,6 @@ function App() {
                 <span className="font-sans font-bold">{t.mr}</span>
                 {t.groomFather}
               </p>
-              <p
-                style={{
-                  fontFamily: "Moul, serif",
-                  fontSize: "clamp(12px, 3.2vw, 15px)",
-                  lineHeight: 1.9,
-                  color: "var(--gold-heading)",
-                }}
-              >
-                <span className="font-sans font-bold">{t.mrs}</span>
-                {t.groomMother}
-              </p>
             </div>
             <div className="flex flex-col items-center">
               <p
@@ -424,19 +468,8 @@ function App() {
                   color: "var(--gold-heading)",
                 }}
               >
-                <span className="font-sans font-bold">{t.mr}</span>
-                {t.brideFather}
-              </p>
-              <p
-                style={{
-                  fontFamily: "Moul, serif",
-                  fontSize: "clamp(12px, 3.2vw, 15px)",
-                  lineHeight: 1.9,
-                  color: "var(--gold-heading)",
-                }}
-              >
                 <span className="font-sans font-bold">{t.mrs}</span>
-                {t.brideMother}
+                {t.groomMother}
               </p>
             </div>
           </Reveal>
@@ -454,65 +487,6 @@ function App() {
               {t.invitationTitle}
             </p>
             <p className="mt-2 text-sm leading-[1.95] sm:text-base">{t.invitationMessage}</p>
-          </Reveal>
-
-          {/* Groom & Bride with Couple Heart */}
-          <Reveal variant="blur-up" delayMs={220} className="mt-7 w-full max-w-lg">
-            <div className="grid w-full grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)]">
-              <div className="flex flex-col items-center">
-                <p
-                  style={{
-                    fontFamily: "Moul, serif",
-                    fontSize: "clamp(11px, 3vw, 14px)",
-                    lineHeight: 1.9,
-                    color: "var(--gold-heading)",
-                  }}
-                >
-                  {t.groomLabel}
-                </p>
-                <p
-                  className="mt-0.5"
-                  style={{
-                    fontFamily: "Moul, serif",
-                    fontSize: "clamp(14px, 3.6vw, 19px)",
-                    lineHeight: 1.9,
-                    color: "rgb(110, 59, 72)",
-                  }}
-                >
-                  {t.groomName}
-                </p>
-              </div>
-              <img
-                alt=""
-                width={40}
-                height={47}
-                src="/assets/couple-heart.png"
-                className="mx-auto w-8 sm:w-11"
-              />
-              <div className="flex flex-col items-center">
-                <p
-                  style={{
-                    fontFamily: "Moul, serif",
-                    fontSize: "clamp(11px, 3vw, 14px)",
-                    lineHeight: 1.9,
-                    color: "var(--gold-heading)",
-                  }}
-                >
-                  {t.brideLabel}
-                </p>
-                <p
-                  className="mt-0.5"
-                  style={{
-                    fontFamily: "Moul, serif",
-                    fontSize: "clamp(14px, 3.6vw, 19px)",
-                    lineHeight: 1.9,
-                    color: "rgb(110, 59, 72)",
-                  }}
-                >
-                  {t.brideName}
-                </p>
-              </div>
-            </div>
           </Reveal>
 
           {/* Date & Venue */}
@@ -923,171 +897,9 @@ function App() {
               </div>
             </div>
           </Reveal>
-
-          <DiamondDivider />
         </section>
 
-        {/* 9. GUEST WISHES & RSVP SECTION — 1 column on mobile, 2 columns on tablet/PC */}
-        <section
-          id="messages"
-          className="mx-auto flex w-full max-w-3xl flex-col items-center px-4 sm:px-8"
-        >
-          <Reveal variant="fade-up" className="w-full text-center">
-            <h2
-              className="mb-4 text-center"
-              style={{
-                fontFamily: "Moul, serif",
-                fontSize: "clamp(17px, 4.2vw, 23px)",
-                color: "rgb(110, 59, 72)",
-              }}
-            >
-              {t.messagesTitle}
-            </h2>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowWishForm((v) => !v)
-                setWishSubmitted(false)
-              }}
-              className="mb-4 cursor-pointer rounded-full border border-[#a77a26]/50 bg-[#a77a26]/15 px-5 py-2.5 text-xs font-semibold text-[#6e3b48] transition hover:bg-[#a77a26]/25 sm:text-sm"
-              style={{ fontFamily: "Moul, serif" }}
-            >
-              {t.writeWishBtn}
-            </button>
-          </Reveal>
-
-          {showWishForm && (
-            <div className="mb-5 w-full max-w-lg rounded-xl border border-[#a77a26]/35 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-5">
-              {wishSubmitted ? (
-                <p className="py-3 text-center text-sm font-medium text-[#6e3b48]">
-                  {t.wishSent}
-                </p>
-              ) : (
-                <form onSubmit={handleWishSubmit} className="flex flex-col gap-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAttendance("yes")}
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-medium transition sm:text-sm ${
-                        attendance === "yes"
-                          ? "border-[#a77a26] bg-[#a77a26] text-white"
-                          : "border-[#a77a26]/35 bg-white/80 text-[#6e3b48]"
-                      }`}
-                    >
-                      ✓ {t.attendingYes}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAttendance("no")}
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-xs font-medium transition sm:text-sm ${
-                        attendance === "no"
-                          ? "border-[#6e3b48] bg-[#6e3b48] text-white"
-                          : "border-[#a77a26]/35 bg-white/80 text-[#6e3b48]"
-                      }`}
-                    >
-                      × {t.attendingNo}
-                    </button>
-                  </div>
-                  <input
-                    name="name"
-                    required
-                    placeholder={t.namePlaceholder}
-                    className="w-full rounded-lg border border-[#a77a26]/35 bg-white/90 px-3.5 py-2.5 text-base text-[#6e3b48] outline-none focus:border-[#a77a26] sm:text-sm"
-                  />
-                  <textarea
-                    name="message"
-                    required
-                    rows={3}
-                    placeholder={t.messagePlaceholder}
-                    className="w-full rounded-lg border border-[#a77a26]/35 bg-white/90 px-3.5 py-2.5 text-base text-[#6e3b48] outline-none focus:border-[#a77a26] sm:text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full cursor-pointer rounded-lg bg-[#a77a26] py-2.5 text-sm font-semibold text-white transition hover:bg-[#8e661d]"
-                  >
-                    {t.sendWish}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-
-          {/* Masked Glassmorphic Wishes Feed */}
-          <div
-            className="mx-auto mt-1 w-full"
-            style={{ "--primary-color": "#a77a26" } as React.CSSProperties}
-          >
-            <div
-              className="scrollbar-hide relative max-h-[580px] overflow-y-auto rounded-xl bg-white/5 backdrop-blur-sm md:max-h-[640px]"
-              style={{
-                maskImage:
-                  "linear-gradient(transparent, black 40px, black calc(100% - 40px), transparent)",
-                WebkitMaskImage:
-                  "linear-gradient(transparent, black 40px, black calc(100% - 40px), transparent)",
-              }}
-            >
-              <div className="grid w-full grid-cols-1 gap-4 p-3 py-8 sm:p-4 sm:py-8 md:grid-cols-2">
-                {wishes.map((wish, idx) => (
-                  <article
-                    key={`${wish.name}-${idx}`}
-                    className="flex flex-col justify-between rounded-xl p-5 backdrop-blur-sm transition-all duration-300"
-                    style={{
-                      backgroundColor:
-                        "color-mix(in srgb, var(--primary-color) 20%, transparent)",
-                      border:
-                        "1px solid color-mix(in srgb, var(--primary-color) 35%, transparent)",
-                    }}
-                  >
-                    <div>
-                      <div
-                        className="mb-2 text-base font-semibold"
-                        style={{ color: "var(--primary-color)" }}
-                      >
-                        {wish.name}
-                      </div>
-                      <div
-                        className="mb-3 border-b-2"
-                        style={{
-                          borderColor:
-                            "color-mix(in srgb, var(--primary-color) 55%, transparent)",
-                        }}
-                      />
-                      <div
-                        className="mb-3 text-base italic leading-relaxed"
-                        style={{ color: "var(--primary-color)" }}
-                      >
-                        "{wish.message}"
-                      </div>
-                    </div>
-                    <div
-                      className="text-right text-xs font-medium"
-                      style={{
-                        color:
-                          "color-mix(in srgb, var(--primary-color) 75%, transparent)",
-                      }}
-                    >
-                      {wish.timestamp}
-                    </div>
-                  </article>
-                ))}
-                <div className="col-span-full flex justify-center py-4">
-                  <div
-                    className="text-sm font-medium"
-                    style={{
-                      color:
-                        "color-mix(in srgb, var(--primary-color) 65%, transparent)",
-                    }}
-                  >
-                    {t.endOfWishes}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 10. FOOTER with safe-area bottom padding */}
+        {/* 9. FOOTER with safe-area bottom padding */}
         <footer
           className="relative w-full px-4 pt-8 text-center"
           style={{
@@ -1099,7 +911,7 @@ function App() {
             className="mt-4 text-4xl sm:text-5xl"
             style={{ fontFamily: "'Great Vibes', cursive", color: "#a77a26" }}
           >
-            S <span className="text-xl sm:text-2xl">♥</span> L
+            Thank <span className="text-xl sm:text-2xl">♥</span> You
           </div>
           <p
             className="mx-auto mt-3 max-w-sm text-xs leading-loose sm:text-sm"

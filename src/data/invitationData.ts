@@ -7,12 +7,6 @@ export interface TimelineItem {
   titleEn: string
 }
 
-export interface WishItem {
-  name: string
-  message: string
-  timestamp: string
-}
-
 const KHMER_DIGITS = ["០", "១", "២", "៣", "៤", "៥", "៦", "៧", "៨", "៩"]
 
 export function toKhmerDigits(value: number | string): string {
@@ -20,37 +14,33 @@ export function toKhmerDigits(value: number | string): string {
 }
 
 export const EVENT_DATE_ISO = "2026-12-25T17:00:00+07:00"
-export const MAP_URL = "https://maps.app.goo.gl/FETbE8ZFccRLhXyZ8"
+export const MAP_URL = "https://maps.app.goo.gl/ok9SRXuJYhKDPqHQ8"
 export const MAP_EMBED_URL =
-  "https://www.google.com/maps/embed?origin=mfe&pb=!1m2!2m1!1s11.517531%2C104.951575"
+  "https://www.google.com/maps/embed?origin=mfe&pb=!1m2!2m1!1s11.6285%2C104.7711389"
 export const CALENDAR_URL =
-  "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Wedding%20of%20Mean%20Moha%20Sambath%20%26%20Sophorn%20Leakena&dates=20261225T100000Z/20261225T150000Z&location=The%20Terrace%20TK%2C%20Phnom%20Penh"
+  "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Housewarming%20Ceremony&dates=20261225T100000Z/20261225T150000Z&location=https%3A%2F%2Fmaps.app.goo.gl%2Fok9SRXuJYhKDPqHQ8"
 
 export const COPY = {
   kh: {
-    coupleShortOne: "សិរី",
-    coupleShortTwo: "លក្ខិណា",
-    mainTitle: "សិរីមង្គលអាពាហ៍ពិពាហ៍",
-    subtitle: "សូមគោរពអញ្ជើញ",
+    coupleShortOne: "ពិធីឡើង",
+    coupleShortTwo: "គេហដ្ឋាន​ថ្មី",
+    heroTitle: "សូមគោរពអញ្ជើញ",
+    subtitle: "",
+    cardTitle: "ពិធីឡើងគេហដ្ឋានថ្មី",
     guestName: "លោក សុខ រតនៈវិសាល និងភរិយា",
+    openInvitation: "បើកធៀបអញ្ជើញ",
     scrollHintKh: "សូមអូសចុះក្រោម",
     scrollHintSub: "Scroll down",
     mr: "លោក ",
     mrs: "លោកស្រី ",
-    groomFather: "ចាន់ សុភា",
-    groomMother: "ហ៊ុន ស្រីមុំ",
-    brideFather: "ម៉ម សុវណ្ណ",
-    brideMother: "គឹម ចន្ធី",
+    groomFather: "អ៊ន​​ សុខរិទ្ធ",
+    groomMother: "សូត្រ​ ណារេត្រ",
     invitationTitle: "យើងខ្ញុំមានកិត្តិយសសូមគោរពអញ្ជើញ",
     invitationMessage:
-      "ឯកឧត្តម លោកឧកញ៉ា អ្នកឧកញ៉ា ឧកញ៉ា លោកជំទាវ លោក លោកស្រី អ្នកនាង កញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធិពរជ័យសិរីសួស្តី ជ័យមង្គល ក្នុងពិធីអាពាហ៍ពិពាហ៍ របស់គូស្វាមីភរិយាថ្មី។",
-    groomLabel: "កូនប្រុសនាម",
-    groomName: "មាន មហាសម្បត្តិ",
-    brideLabel: "កូនស្រីនាម",
-    brideName: "សោភណ្ឌ លក្ខិណា",
+      "ឯកឧត្តម លោកឧកញ៉ា អ្នកឧកញ៉ា ឧកញ៉ា លោកជំទាវ លោក លោកស្រី អ្នកនាង កញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធិពរជ័យសិរីសួស្តី ជ័យមង្គល ក្នុងពិធីឡើងគេហដ្ឋានថ្មី របស់គូស្វាមីភរិយាយើងខ្ញុំ។",
     dateText: "ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦",
     timeText: "វេលាម៉ោង ៥ ល្ងាច",
-    venue: "The Terrace TK អគារលេខ ៩០ ផ្លូវ ៥៩៨ ខណ្ឌឬស្សីកែវ រាជធានីភ្នំពេញ។",
+    venue: "ភូមិត្រពាំងរនាម សង្កាត់ពន្សាំង ខណ្ឌព្រែកព្នៅ រាជធានីភ្នំពេញ។",
     countdownTitle: "ចំនួនថ្ងៃរាប់ថយក្រោយ",
     days: "ថ្ងៃ",
     hours: "ម៉ោង",
@@ -69,38 +59,25 @@ export const COPY = {
     khqrTitle: "ចងដៃតាមរយៈ KHQR",
     usdLabel: "USD",
     khrLabel: "រៀល",
-    messagesTitle: "សារជូនពរ",
-    endOfWishes: "បានបង្ហាញអស់សារជូនពរទាំងអស់",
-    writeWishBtn: "ផ្ញើសារជូនពរ & បញ្ជាក់ការចូលរួម",
-    attendingYes: "ចូលរួម",
-    attendingNo: "មិនអាចចូលរួម",
-    namePlaceholder: "ឈ្មោះរបស់អ្នក",
-    messagePlaceholder: "សរសេរសារជូនពរដល់គូស្វាមីភរិយា...",
-    sendWish: "ផ្ញើសារជូនពរ",
-    wishSent: "អរគុណសម្រាប់ការឆ្លើយតប និងសារជូនពររបស់អ្នក!",
     footerNote: "អរគុណសម្រាប់ការចូលរួមចែករំលែកសេចក្តីសុខរបស់យើង",
   },
   en: {
     coupleShortOne: "Serey",
     coupleShortTwo: "Leakena",
-    mainTitle: "Celebration of Marriage",
+    heroTitle: "Celebration of Marriage",
     subtitle: "Warm Welcome",
+    cardTitle: "Celebration of Marriage",
     guestName: "Mr. Sok Ratanak Visal & Wife",
+    openInvitation: "Open Invitation",
     scrollHintKh: "Scroll down",
     scrollHintSub: "View invitation",
     mr: "Mr. ",
     mrs: "Mrs. ",
     groomFather: "Chan Sophea",
     groomMother: "Hun Sreymom",
-    brideFather: "Mom Sovann",
-    brideMother: "Kim Chanthy",
     invitationTitle: "We are honored to invite you.",
     invitationMessage:
       "Your Excellency, Oknha, Madam, Ladies and Gentlemen, please join us as the presiding officers and guests of honor to bestow blessings on our wedding celebration.",
-    groomLabel: "The Groom",
-    groomName: "Mean Moha Sambath",
-    brideLabel: "The Bride",
-    brideName: "Sophorn Leakena",
     dateText: "Friday, 25 December 2026",
     timeText: "At 5:00 PM",
     venue: "The Terrace TK, Building 90, St. 598, Russey Keo, Phnom Penh.",
@@ -122,15 +99,6 @@ export const COPY = {
     khqrTitle: "Gift via KHQR",
     usdLabel: "USD",
     khrLabel: "KHR",
-    messagesTitle: "Wedding Wishes",
-    endOfWishes: "All wishes displayed",
-    writeWishBtn: "Write a Wish & RSVP",
-    attendingYes: "Joyfully Accepts",
-    attendingNo: "Regretfully Declines",
-    namePlaceholder: "Your name",
-    messagePlaceholder: "Leave a warm wish for the couple...",
-    sendWish: "Send Wish",
-    wishSent: "Thank you for your response and warm wishes!",
     footerNote: "Thank you for sharing in our joy",
   },
 } as const
@@ -203,22 +171,4 @@ export const GALLERY_PHOTOS = [
   "/assets/gallery-2.jpg",
   "/assets/gallery-3.jpg",
   "/assets/gallery-4.jpg",
-]
-
-export const INITIAL_WISHES: WishItem[] = [
-  { name: "លោក ចន្ទ សុខរស្មី", message: "Congratulations ", timestamp: "13-10-2025 | 23:36PM" },
-  { name: "លោក សុខ ឧត្តម និងភរិយា", message: "Congratulation!", timestamp: "13-10-2025 | 22:57PM" },
-  { name: "ហេង សុខពៅ", message: "សុំទោសផង ខ្ញុំមិនបានចូលរួម ព្រោះខូចចិត្ត!", timestamp: "11-10-2025 | 23:36PM" },
-  { name: "ភាត្រា ឧត្តម", message: "សុំទោសផង ខ្ញុំមិនបានចូលរួម ដោយសារខ្ញុំនៅក្រៅប្រទេស!", timestamp: "11-10-2025 | 23:35PM" },
-  { name: "សុខ វិជ្ជា", message: "ចាំជួបគ្នានៅថ្ងៃកម្មវិធី!", timestamp: "11-10-2025 | 23:34PM" },
-  { name: "រី បុរមី", message: "ចាំជួបគ្នានៅថ្ងៃកម្មវិធី!", timestamp: "11-10-2025 | 23:33PM" },
-  { name: "ម៉ាលី សុភា", message: "សុំផឹកឲ្យសន្លប់ម្តង!", timestamp: "11-10-2025 | 23:33PM" },
-  { name: "ម៉ាលី ហេង", message: "ជូនពរសម្លាញ់!", timestamp: "11-10-2025 | 23:32PM" },
-  { name: "វង្ស ឡេង", message: "ចាំជួបគ្នានៅថ្ងៃកម្មវិធី!", timestamp: "11-10-2025 | 23:30PM" },
-  { name: "គុយ វិជ្ជា", message: "ជូនពរសម្លាញ់!", timestamp: "11-10-2025 | 23:29PM" },
-  { name: "សេង សុភា", message: "សុំផឹកឲ្យសន្លប់ម្តង!", timestamp: "11-10-2025 | 23:28PM" },
-  { name: "គុយ ជា", message: "ជូនពរសម្លាញ់!", timestamp: "11-10-2025 | 23:26PM" },
-  { name: "សុខ ទូច", message: "អបអរសាទរសម្លាញ់!", timestamp: "11-10-2025 | 23:25PM" },
-  { name: "ប៊ុន សុខា", message: "ថ្ងៃនោះដឹងតែសប្បាយអស់ដៃ", timestamp: "11-10-2025 | 23:04PM" },
-  { name: "សុខ សុគន្ធ", message: "សូមអបអរសាទរផងមិត្តសំលាញ់!", timestamp: "11-10-2025 | 23:03PM" },
 ]
