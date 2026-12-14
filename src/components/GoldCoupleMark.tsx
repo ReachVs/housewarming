@@ -9,28 +9,32 @@ export function GoldCoupleMark({
   secondName,
   size = "hero",
 }: GoldCoupleMarkProps) {
-  const fontSize =
-    size === "hero"
+  const isKhmer = /[\u1780-\u17FF]/.test(`${firstName}${secondName}`)
+  const fontSize = isKhmer
+    ? size === "hero"
       ? "clamp(32px, 9.5vw, 54px)"
       : "clamp(28px, 8vw, 44px)"
+    : size === "hero"
+      ? "clamp(34px, 9vw, 56px)"
+      : "clamp(30px, 7.8vw, 46px)"
 
   return (
     <div
       role="img"
       aria-label={`${firstName} & ${secondName}`}
-      className="w-full max-w-[380px] select-none"
+      className={`w-full select-none ${isKhmer ? "max-w-[380px]" : "max-w-[460px]"}`}
     >
       <div
         aria-hidden="true"
         className="text-center"
         style={{
-          fontFamily: "Fasthand, cursive",
+          fontFamily: isKhmer ? "Fasthand, cursive" : "'Great Vibes', cursive",
           fontSize,
-          lineHeight: 1.32,
+          lineHeight: isKhmer ? 1.32 : 1.25,
           transform: "translateX(0.14em)",
         }}
       >
-        <p className="pr-[1.05em]">
+        <p className="whitespace-nowrap pr-[1.05em]">
           <img
             alt=""
             width={40}
@@ -76,7 +80,7 @@ export function GoldCoupleMark({
           />
         </p>
 
-        <p className="mt-[0.1em] pb-[0.42em] pl-[0.6em]">
+        <p className="mt-[0.1em] whitespace-nowrap pb-[0.42em] pl-[0.6em]">
           <span className="relative inline-block">
             <img
               alt=""

@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "react"
 import { FallingPetals } from "./components/FallingPetals"
 import { GoldCoupleMark } from "./components/GoldCoupleMark"
+import { IntroSequence } from "./components/IntroSequence"
 import { KbachButton } from "./components/KbachButton"
 import { Reveal } from "./components/Reveal"
+import {
+  AnimatedDiamondDivider,
+  ScrollLazyLoad,
+  ScrollProgressBar,
+  ScrollShimmerImage,
+} from "./components/ScrollLoading"
 import {
   CALENDAR_URL,
   COPY,
@@ -28,33 +35,12 @@ const WAVE_RIGHT_PATH =
 const WAVE_LEFT_PATH =
   "M19.00 0.00 L17.04 4.17 L15.12 8.33 L13.26 12.50 L11.50 16.67 L9.87 20.83 L8.39 25.00 L7.10 29.17 L6.01 33.33 L5.14 37.50 L4.51 41.67 L4.13 45.83 L4.00 50.00 L4.13 54.17 L4.51 58.33 L5.14 62.50 L6.01 66.67 L7.10 70.83 L8.39 75.00 L9.87 79.17 L11.50 83.33 L13.26 87.50 L15.12 91.67 L17.04 95.83 L19.00 100.00"
 
-function DiamondDivider() {
-  return (
-    <div className="flex justify-center py-3">
-      <div className="flex items-center gap-2" aria-hidden="true">
-        <span
-          className="h-px w-16 sm:w-24"
-          style={{
-            background: "linear-gradient(to right, transparent, var(--scratch-line))",
-          }}
-        />
-        <span
-          className="size-1.5 rotate-45"
-          style={{ background: "var(--scratch-line)" }}
-        />
-        <span
-          className="h-px w-16 sm:w-24"
-          style={{
-            background: "linear-gradient(to left, transparent, var(--scratch-line))",
-          }}
-        />
-      </div>
-    </div>
-  )
-}
+const DiamondDivider = AnimatedDiamondDivider
 
 function App() {
   const [language, setLanguage] = useState<Language>("kh")
+  const [showIntro, setShowIntro] = useState(true)
+  const [introKey, setIntroKey] = useState(0)
   const [opened, setOpened] = useState(false)
   const [musicPlaying, setMusicPlaying] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -89,9 +75,9 @@ function App() {
     return () => window.clearInterval(id)
   }, [])
 
-  // Lock page scroll on cover until visitor taps "Open Invitation"
+  // Lock page scroll during intro or on cover until visitor taps "Open Invitation"
   useEffect(() => {
-    if (!opened) {
+    if (showIntro || !opened) {
       document.body.style.overflow = "hidden"
     } else {
       document.body.style.overflow = ""
@@ -99,7 +85,17 @@ function App() {
     return () => {
       document.body.style.overflow = ""
     }
-  }, [opened])
+  }, [showIntro, opened])
+
+  const unlockMusicFromGesture = () => {
+    userPausedRef.current = false
+    if (audioRef.current && audioRef.current.paused) {
+      void audioRef.current.play().then(
+        () => setMusicPlaying(true),
+        () => {},
+      )
+    }
+  }
 
   const handleOpenInvitation = () => {
     setOpened(true)
@@ -236,6 +232,19 @@ function App() {
         />
       </div>
 
+      {/* 2-Stage Intro Animation (Guest Greeting 4s Ring + Ken Burns Slideshow, no mirror scratch) */}
+      {showIntro && (
+        <IntroSequence
+          key={introKey}
+          language={language}
+          onInteract={unlockMusicFromGesture}
+          onComplete={() => setShowIntro(false)}
+        />
+      )}
+
+      {/* Top antique-gold scroll reading progress bar */}
+      <ScrollProgressBar visible={!showIntro && opened} />
+
       {/* 3D Falling Rose Petals across full viewport */}
       <FallingPetals />
 
@@ -278,6 +287,30 @@ function App() {
           style={{ fontFamily: "Ovo, serif" }}
         >
           {kh ? "EN" : "ខ្មែរ"}
+        </button>
+        <button
+          type="button"
+          aria-label={kh ? "មើលការណែនាំឡើងវិញ" : "Replay intro"}
+          title={kh ? "មើលការណែនាំឡើងវិញ" : "Replay intro"}
+          onClick={() => {
+            setIntroKey((k) => k + 1)
+            setShowIntro(true)
+          }}
+          className="grid size-10 cursor-pointer place-items-center rounded-full border border-white/50 bg-[#4b3033]/60 text-white shadow-lg backdrop-blur-md transition hover:scale-105 md:size-11"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-4.5"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
         </button>
       </div>
 
@@ -351,7 +384,8 @@ function App() {
               src="/assets/star-divider.png"
             />
             <span
-              className="mt-1.5 px-2"
+              className="glint-text mt-1.5 px-2"
+              data-glint={COPY.kh.guestName}
               style={{
                 fontFamily: "Moul, serif",
                 fontSize: "clamp(16px, 4.4vw, 23px)",
@@ -359,7 +393,7 @@ function App() {
                 color: "rgb(110, 59, 72)",
               }}
             >
-              {t.guestName}
+              {COPY.kh.guestName}
             </span>
             <span
               className="h-px w-32 sm:w-44"
@@ -392,7 +426,7 @@ function App() {
               pointerEvents: scrolled ? "none" : "auto",
             }}
           >
-            <div className="flex animate-fade-in-up items-center gap-2.5 rounded-full bg-black/30 px-4 py-2 shadow backdrop-blur-xs animation-delay-700">
+            <div className="flex animate-fade-in-up items-center gap-2.5 rounded-full border border-[#e2c27a]/45 bg-[#4b3033]/75 px-4 py-2 shadow-lg backdrop-blur-md animation-delay-700">
               <img
                 alt=""
                 width={44}
@@ -401,10 +435,10 @@ function App() {
                 className="h-6 w-11 object-contain"
               />
               <div className="text-left">
-                <span className="block text-sm leading-tight text-white sm:text-base">
+                <span className="block text-sm leading-tight text-[#fbf7ef] sm:text-base">
                   {t.scrollHintKh}
                 </span>
-                <div className="text-[11px] text-white/90 sm:text-xs">{t.scrollHintSub}</div>
+                <div className="text-[11px] text-[#f5dc93]/90 sm:text-xs">{t.scrollHintSub}</div>
               </div>
             </div>
           </a>
@@ -427,8 +461,10 @@ function App() {
             />
           </Reveal>
 
-          <Reveal variant="blur-up" delayMs={80} className="mt-4">
+          <Reveal variant="blur-up" delayMs={100} className="mt-4">
             <h2
+              className="glint-text"
+              data-glint={t.cardTitle}
               style={{
                 fontFamily: "Moul, serif",
                 fontSize: "clamp(21px, 5.5vw, 32px)",
@@ -551,7 +587,7 @@ function App() {
                 [timeLeft.minutes, t.minutes],
                 [timeLeft.seconds, t.seconds],
               ].map(([val, label], idx) => (
-                <Reveal key={String(label)} variant="scale" delayMs={idx * 70}>
+                <Reveal key={String(label)} variant="scale" delayMs={idx * 100}>
                   <div
                     className="relative flex aspect-square w-[min(19vw,76px)] flex-col items-center justify-center text-white sm:w-20 md:w-24"
                     style={{
@@ -592,9 +628,9 @@ function App() {
             </div>
           </Reveal>
 
-          <div className="flex w-full justify-center">
+          <Reveal variant="blur-up" delayMs={180} className="flex w-full justify-center">
             <KbachButton label={t.addToCalendar} href={CALENDAR_URL} />
-          </div>
+          </Reveal>
         </section>
 
         {/* 4. SCHEDULE / WAVY TIMELINE SECTION */}
@@ -751,19 +787,21 @@ function App() {
           </Reveal>
 
           <Reveal variant="scale" className="w-full py-4">
-            <iframe
-              title="Event Location Map"
-              src={MAP_EMBED_URL}
-              className="h-[280px] w-full rounded-xl border-0 shadow-md sm:h-[340px] md:h-[400px]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allowFullScreen
-            />
+            <ScrollLazyLoad minHeightClass="h-[280px] sm:h-[340px] md:h-[400px]">
+              <iframe
+                title="Event Location Map"
+                src={MAP_EMBED_URL}
+                className="h-[280px] w-full rounded-xl border border-[#a77a26]/25 shadow-md sm:h-[340px] md:h-[400px]"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            </ScrollLazyLoad>
           </Reveal>
 
-          <div className="mt-2 flex w-full justify-center">
+          <Reveal variant="blur-up" delayMs={120} className="mt-2 flex w-full justify-center">
             <KbachButton label={t.openGoogleMap} href={MAP_URL} />
-          </div>
+          </Reveal>
         </section>
 
         {/* 6. PHOTO GALLERY SECTION — 2 columns on mobile, 4 columns on tablet/PC */}
@@ -786,18 +824,22 @@ function App() {
 
           <div className="my-2 grid w-full grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 md:gap-5">
             {GALLERY_PHOTOS.map((src, index) => (
-              <Reveal key={src} variant="fade-up" delayMs={index * 80}>
+              <Reveal
+                key={src}
+                variant={index % 2 === 0 ? "tilt-left" : "tilt-right"}
+                delayMs={(index % 4) * 90}
+              >
                 <button
                   type="button"
                   onClick={() => setLightbox(index)}
                   aria-label={`Open photo ${index + 1}`}
-                  className="block w-full cursor-pointer overflow-hidden rounded-xl shadow-sm transition-shadow hover:shadow-md"
+                  className="block w-full cursor-pointer overflow-hidden rounded-xl border border-[#a77a26]/20 bg-[#fbf7ef]/60 shadow-sm transition-shadow hover:shadow-md"
                 >
-                  <img
-                    alt={`Wedding portrait ${index + 1}`}
-                    loading="lazy"
+                  <ScrollShimmerImage
+                    alt={`Housewarming gallery ${index + 1}`}
                     src={src}
-                    className="aspect-[9/16] w-full rounded-xl object-cover transition-transform duration-300 hover:scale-[1.03]"
+                    containerClassName="aspect-[9/16] w-full rounded-xl"
+                    className="h-full w-full rounded-xl object-cover hover:scale-[1.03]"
                   />
                 </button>
               </Reveal>
@@ -811,7 +853,7 @@ function App() {
 
         {/* 7. GRATITUDE & APOLOGY SECTION */}
         <section id="gratitude" className="w-full max-w-2xl px-6 py-4 text-center sm:px-8">
-          <Reveal variant="fade-up">
+          <Reveal variant="blur-up">
             <h2
               className="mb-4"
               style={{
@@ -879,14 +921,15 @@ function App() {
               </button>
             </div>
 
-            <div className="flex w-full flex-col items-center pt-2">
+            <Reveal variant="scale" delayMs={100} className="flex w-full flex-col items-center pt-2">
               <div className="relative overflow-hidden rounded-2xl border border-[#a77a26]/30 bg-white/80 p-3 shadow-sm">
-                <img
+                <ScrollShimmerImage
                   alt={`KHQR Code (${khqrCurrency.toUpperCase()})`}
                   width={220}
                   height={220}
                   src="/assets/qr-blur.png"
-                  className="w-[min(220px,65vw)] rounded-xl"
+                  containerClassName="w-[min(220px,65vw)] aspect-square rounded-xl"
+                  className="h-full w-full rounded-xl object-contain"
                 />
                 <span
                   className="mt-2 block text-center text-xs font-semibold sm:text-sm"
@@ -895,7 +938,7 @@ function App() {
                   {khqrCurrency === "usd" ? "ABA / KHQR · USD ($)" : "ABA / KHQR · KHR (៛)"}
                 </span>
               </div>
-            </div>
+            </Reveal>
           </Reveal>
         </section>
 
@@ -907,24 +950,28 @@ function App() {
           }}
         >
           <DiamondDivider />
-          <div
-            className="mt-4 text-4xl sm:text-5xl"
-            style={{ fontFamily: "'Great Vibes', cursive", color: "#a77a26" }}
-          >
-            Thank <span className="text-xl sm:text-2xl">♥</span> You
-          </div>
-          <p
-            className="mx-auto mt-3 max-w-sm text-xs leading-loose sm:text-sm"
-            style={{ fontFamily: "Moul, serif", color: "rgb(110, 59, 72)" }}
-          >
-            {t.footerNote}
-          </p>
-          <small
-            className="mt-2 block text-xs tracking-[0.28em] sm:text-sm"
-            style={{ fontFamily: "Ovo, serif", color: "rgba(167, 122, 38, 0.85)" }}
-          >
-            25 · 12 · 2026
-          </small>
+          <Reveal variant="clip-wipe" delayMs={120}>
+            <div
+              className="mt-4 text-4xl sm:text-5xl"
+              style={{ fontFamily: "'Great Vibes', cursive", color: "#a77a26" }}
+            >
+              Thank <span className="text-xl sm:text-2xl">♥</span> You
+            </div>
+          </Reveal>
+          <Reveal variant="blur-up" delayMs={220}>
+            <p
+              className="mx-auto mt-3 max-w-sm text-xs leading-loose sm:text-sm"
+              style={{ fontFamily: "Moul, serif", color: "rgb(110, 59, 72)" }}
+            >
+              {t.footerNote}
+            </p>
+            <small
+              className="mt-2 block text-xs tracking-[0.28em] sm:text-sm"
+              style={{ fontFamily: "Ovo, serif", color: "rgba(167, 122, 38, 0.85)" }}
+            >
+              25 · 12 · 2026
+            </small>
+          </Reveal>
         </footer>
       </main>
 
