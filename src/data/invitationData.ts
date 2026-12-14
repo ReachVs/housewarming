@@ -13,12 +13,12 @@ export function toKhmerDigits(value: number | string): string {
   return String(value).replace(/\d/g, (digit) => KHMER_DIGITS[Number(digit)] ?? digit)
 }
 
-export const EVENT_DATE_ISO = "2026-12-25T17:00:00+07:00"
+export const EVENT_DATE_ISO = "2027-03-08T17:00:00+07:00"
 export const MAP_URL = "https://maps.app.goo.gl/ok9SRXuJYhKDPqHQ8"
 export const MAP_EMBED_URL =
   "https://www.google.com/maps/embed?origin=mfe&pb=!1m2!2m1!1s11.6285%2C104.7711389"
 export const CALENDAR_URL =
-  "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Housewarming%20Ceremony&dates=20261225T100000Z/20261225T150000Z&location=https%3A%2F%2Fmaps.app.goo.gl%2Fok9SRXuJYhKDPqHQ8"
+  "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Housewarming%20Ceremony&dates=20270308T100000Z/20270308T150000Z&location=https%3A%2F%2Fmaps.app.goo.gl%2Fok9SRXuJYhKDPqHQ8"
 
 export const COPY = {
   kh: {
@@ -37,8 +37,8 @@ export const COPY = {
     groomMother: "សូត្រ​ ណារេត្រ",
     invitationTitle: "យើងខ្ញុំមានកិត្តិយសសូមគោរពអញ្ជើញ",
     invitationMessage:
-      "ឯកឧត្តម លោកឧកញ៉ា អ្នកឧកញ៉ា ឧកញ៉ា លោកជំទាវ លោក លោកស្រី អ្នកនាង កញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធិពរជ័យសិរីសួស្តី ជ័យមង្គល ក្នុងពិធីឡើងគេហដ្ឋានថ្មី របស់គូស្វាមីភរិយាយើងខ្ញុំ។",
-    dateText: "ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦",
+      "ឯកឧត្តម លោកជំទាវ លោក លោកស្រី អ្នកនាង កញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធិពរជ័យសិរីសួស្តី ជ័យមង្គល ក្នុងពិធីឡើងគេហដ្ឋានថ្មី របស់យើងខ្ញុំ។",
+    dateText: "ថ្ងៃចន្ទ ១កើត ខែផល្គុន ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០ ត្រូវនឹងថ្ងៃទី៨ ខែមីនា ឆ្នាំ២០២៧",
     timeText: "វេលាម៉ោង ៥ ល្ងាច",
     venue: "ភូមិត្រពាំងរនាម សង្កាត់ពន្សាំង ខណ្ឌព្រែកព្នៅ រាជធានីភ្នំពេញ។",
     countdownTitle: "ចំនួនថ្ងៃរាប់ថយក្រោយ",
@@ -48,14 +48,14 @@ export const COPY = {
     seconds: "វិនាទី",
     addToCalendar: "កត់ចូលក្នុងប្រតិទិនអ្នក",
     scheduleTitle: "របៀបវារៈកម្មវិធី",
-    scheduleDate: "កម្មវិធី ថ្ងៃសៅរ៍ ទី១៤ ខែកុម្ភៈ ឆ្នាំ២០២៦",
+    scheduleDate: "កម្មវិធី ថ្ងៃចន្ទ ទី៨ ខែមីនា ឆ្នាំ២០២៧",
     timePrefix: "វេលាម៉ោង ",
     locationTitle: "ទីតាំងកម្មវិធី",
     openGoogleMap: "មើលក្នុង Google Map",
     galleryTitle: "កម្រងរូបភាព",
     gratitudeTitle: "សូមអរគុណ និងសូមអភ័យទោស",
     gratitudeMessage:
-      "យើងខ្ញុំទាំងពីរ សូមថ្លែងអំណរគុណ យ៉ាងជ្រាលជ្រៅ ចំពោះវត្តមាន ដ៏ឧត្តុង្គឧត្តមរបស់ សម្តេច ឯកឧត្តម លោកជំទាវ លោកអ្នកឧកញ៉ា អ្នកឧកញ៉ា ឧកញ៉ា លោក លោកស្រី អ្នកនាង កញ្ញា ដែលបាន អញ្ជើញចូលរួមជាកិត្តិយស ក្នុងពិធីឡើងគេហដ្ឋានថ្មី របស់យើងខ្ញុំ នាពេលខាងមុខនេះ។ យើងខ្ញុំសូមការខន្តីអភ័យទោស ដែលពុំបានជូនលិខិតអញ្ជើញ ដោយផ្ទាល់ ។ ដោយការវកិច្ចដ៏ខ្ពង់ខ្ពស់ពីយើងខ្ញុំ។",
+      "យើងខ្ញុំទាំងពីរ សូមថ្លែងអំណរគុណ យ៉ាងជ្រាលជ្រៅ ចំពោះវត្តមាន ដ៏ឧត្តុង្គឧត្តមរបស់ ឯកឧត្តម លោកជំទាវ លោក លោកស្រី អ្នកនាង កញ្ញា ដែលបាន អញ្ជើញចូលរួមជាភ្ញៀវកិត្តិយស ក្នុងពិធីឡើងគេហដ្ឋានថ្មី របស់យើងខ្ញុំ នាពេលខាងមុខនេះ។ យើងខ្ញុំសូមការខន្តីអភ័យទោស ដែលពុំបានជូនលិខិតអញ្ជើញ ដោយផ្ទាល់ ។ ដោយគាវរកិច្ចដ៏ខ្ពង់ខ្ពស់ពីយើងខ្ញុំ។",
     khqrTitle: "ចងដៃតាមរយៈ KHQR",
     usdLabel: "USD",
     khrLabel: "រៀល",
@@ -77,7 +77,7 @@ export const COPY = {
     invitationTitle: "We are honored to invite you",
     invitationMessage:
       "Your Excellency, Oknha, Madam, Ladies and Gentlemen, please join us as guests of honor to bestow your blessings and celebrate our housewarming ceremony.",
-    dateText: "Friday, 25 December 2026",
+    dateText: "Monday, 8 March 2027",
     timeText: "At 5:00 PM",
     venue: "Trapeang Roneam Village, Sangkat Ponsang, Khan Prek Pnov, Phnom Penh.",
     countdownTitle: "Counting Down",
@@ -87,7 +87,7 @@ export const COPY = {
     seconds: "Secs",
     addToCalendar: "Add to Calendar",
     scheduleTitle: "Event Agenda",
-    scheduleDate: "Saturday, 14 February 2026",
+    scheduleDate: "Monday, 8 March 2027",
     timePrefix: "Time ",
     locationTitle: "Event Location",
     openGoogleMap: "Open in Google Maps",

@@ -983,7 +983,7 @@ function InvitationApp() {
               className="mt-2 block text-xs tracking-[0.28em] sm:text-sm"
               style={{ fontFamily: "Ovo, serif", color: "rgba(167, 122, 38, 0.85)" }}
             >
-              25 · 12 · 2026
+              08 · 03 · 2027
             </small>
           </Reveal>
         </footer>

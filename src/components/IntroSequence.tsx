@@ -587,7 +587,7 @@ export function IntroSequence({
                   transition: "opacity 800ms ease 1900ms",
                 }}
               >
-                25 · 12 · 2026
+                08 · 03 · 2027
               </span>
               <span
                 className="h-px w-8 origin-left bg-gradient-to-l from-transparent to-[#f0d48f]/80"
