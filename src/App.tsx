@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { CoverflowGallery } from "./components/CoverflowGallery"
 import { FallingPetals } from "./components/FallingPetals"
 import { GoldCoupleMark } from "./components/GoldCoupleMark"
 import { IntroSequence } from "./components/IntroSequence"
@@ -88,7 +89,7 @@ function App() {
   }, [showIntro, opened])
 
   const unlockMusicFromGesture = () => {
-    userPausedRef.current = false
+    if (userPausedRef.current) return
     if (audioRef.current && audioRef.current.paused) {
       void audioRef.current.play().then(
         () => setMusicPlaying(true),
@@ -99,8 +100,7 @@ function App() {
 
   const handleOpenInvitation = () => {
     setOpened(true)
-    userPausedRef.current = false
-    if (audioRef.current) {
+    if (!userPausedRef.current && audioRef.current && audioRef.current.paused) {
       void audioRef.current.play().then(
         () => setMusicPlaying(true),
         () => setMusicPlaying(false),
@@ -258,13 +258,18 @@ function App() {
       >
         <button
           type="button"
-          aria-label={musicPlaying ? "Pause music" : "Play music"}
-          onClick={toggleMusic}
+          aria-label={musicPlaying ? "Mute music" : "Play music"}
+          aria-pressed={musicPlaying}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            void toggleMusic()
+          }}
           className="grid size-10 cursor-pointer place-items-center rounded-full border border-white/50 bg-[#4b3033]/60 text-white shadow-lg backdrop-blur-md transition hover:scale-105 md:size-11"
         >
           <svg
             aria-hidden="true"
-            className={`size-5 ${musicPlaying ? "animate-spin-slow" : ""}`}
+            className={`size-5 ${musicPlaying ? "animate-spin-slow" : "opacity-75"}`}
             fill="none"
             viewBox="0 0 24 24"
           >
@@ -277,6 +282,17 @@ function App() {
             />
             <circle cx="6" cy="18" r="3" stroke="currentColor" strokeWidth="1.8" />
             <circle cx="17" cy="16" r="3" stroke="currentColor" strokeWidth="1.8" />
+            {!musicPlaying && (
+              <line
+                x1="3"
+                y1="3"
+                x2="21"
+                y2="21"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            )}
           </svg>
         </button>
         <button
@@ -822,29 +838,14 @@ function App() {
             </h2>
           </Reveal>
 
-          <div className="my-2 grid w-full grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 md:gap-5">
-            {GALLERY_PHOTOS.map((src, index) => (
-              <Reveal
-                key={src}
-                variant={index % 2 === 0 ? "tilt-left" : "tilt-right"}
-                delayMs={(index % 4) * 90}
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightbox(index)}
-                  aria-label={`Open photo ${index + 1}`}
-                  className="block w-full cursor-pointer overflow-hidden rounded-xl border border-[#a77a26]/20 bg-[#fbf7ef]/60 shadow-sm transition-shadow hover:shadow-md"
-                >
-                  <ScrollShimmerImage
-                    alt={`Housewarming gallery ${index + 1}`}
-                    src={src}
-                    containerClassName="aspect-[9/16] w-full rounded-xl"
-                    className="h-full w-full rounded-xl object-cover hover:scale-[1.03]"
-                  />
-                </button>
-              </Reveal>
-            ))}
-          </div>
+          <Reveal variant="scale" className="w-full">
+            <CoverflowGallery
+              photos={GALLERY_PHOTOS}
+              kh={kh}
+              lightboxOpen={lightbox !== null}
+              onSelectPhoto={(index) => setLightbox(index)}
+            />
+          </Reveal>
 
           <div className="pt-4">
             <DiamondDivider />
