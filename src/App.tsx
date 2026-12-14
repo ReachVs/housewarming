@@ -205,7 +205,7 @@ function InvitationApp() {
         ref={audioRef}
         autoPlay
         loop
-        preload="auto"
+        preload="metadata"
         playsInline
         onPlay={() => setMusicPlaying(true)}
         onPause={() => setMusicPlaying(false)}

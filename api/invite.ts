@@ -109,7 +109,7 @@ export async function GET(request: Request): Promise<Response> {
       status: 200,
       headers: {
         "content-type": "text/html; charset=utf-8",
-        "cache-control": "public, s-maxage=60, stale-while-revalidate=300",
+        "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
       },
     })
   } catch (err) {
