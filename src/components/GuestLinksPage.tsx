@@ -7,6 +7,8 @@ import {
 import { getHighlightSegments, searchGuests } from "../utils/guestSearch"
 
 const SENT_STORAGE_KEY = "housewarming_sent_guests_v1"
+const IDLE_LOCK_MS = 5 * 60 * 1000 // Auto-lock after 5 minutes of inactivity
+const HIDDEN_LOCK_MS = 2 * 60 * 1000 // Auto-lock if tab stays hidden for 2 minutes
 
 type AuthState = "checking" | "locked" | "authenticated" | "unconfigured"
 type StatusFilter = "all" | "unsent" | "sent"
@@ -72,10 +74,10 @@ export function GuestLinksPage() {
     }
   }, [])
 
-  // Check existing server session cookie on mount
+  // Verify server configuration on mount and clear any legacy session cookie; always require passcode
   useEffect(() => {
     let cancelled = false
-    const checkSession = async () => {
+    const checkServer = async () => {
       try {
         const res = await fetch("/api/guests", {
           method: "GET",
@@ -83,9 +85,7 @@ export function GuestLinksPage() {
           cache: "no-store",
         })
         const data = (await res.json().catch(() => ({}))) as {
-          authenticated?: boolean
           configured?: boolean
-          guests?: GuestEntry[]
           error?: string
         }
         if (cancelled) return
@@ -99,12 +99,6 @@ export function GuestLinksPage() {
           return
         }
 
-        if (res.ok && data.authenticated && Array.isArray(data.guests)) {
-          setGuests(data.guests)
-          setAuthState("authenticated")
-          return
-        }
-
         setAuthState("locked")
       } catch {
         if (!cancelled) {
@@ -113,11 +107,61 @@ export function GuestLinksPage() {
         }
       }
     }
-    void checkSession()
+    void checkServer()
     return () => {
       cancelled = true
     }
   }, [])
+
+  // Auto-lock after inactivity or when the tab is hidden for too long
+  useEffect(() => {
+    if (authState !== "authenticated") return
+
+    let idleTimer: number | undefined
+    let hiddenAt: number | null = null
+
+    const lockNow = () => {
+      setGuests([])
+      setQuery("")
+      setPasscode("")
+      setAuthError(null)
+      setAuthState("locked")
+    }
+
+    const resetIdleTimer = () => {
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer)
+      idleTimer = window.setTimeout(lockNow, IDLE_LOCK_MS)
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now()
+      } else if (hiddenAt !== null) {
+        const elapsed = Date.now() - hiddenAt
+        hiddenAt = null
+        if (elapsed >= HIDDEN_LOCK_MS) {
+          lockNow()
+        } else {
+          resetIdleTimer()
+        }
+      }
+    }
+
+    const activityEvents = ["pointerdown", "keydown", "touchstart", "scroll"] as const
+    for (const evt of activityEvents) {
+      window.addEventListener(evt, resetIdleTimer, { passive: true })
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    resetIdleTimer()
+
+    return () => {
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer)
+      for (const evt of activityEvents) {
+        window.removeEventListener(evt, resetIdleTimer)
+      }
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  }, [authState])
 
   // Focus passcode input when locked
   useEffect(() => {

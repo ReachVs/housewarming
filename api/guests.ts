@@ -1,10 +1,4 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  scryptSync,
-  timingSafeEqual,
-} from "node:crypto"
+import { createHash, scryptSync, timingSafeEqual } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -15,7 +9,6 @@ interface GuestRecord {
 
 const HTTP_COOKIE_NAME = "hw_guests_session"
 const HTTPS_COOKIE_NAME = "__Host-hw_guests_session"
-const SESSION_TTL_SECONDS = 60 * 60 * 12 // 12 hours
 const MAX_FAILED_ATTEMPTS = 5
 const LOCKOUT_MS = 5 * 60 * 1000 // 5 minutes
 const MAX_BODY_BYTES = 2048
@@ -28,7 +21,6 @@ interface RateLimitEntry {
 }
 
 const rateLimitByIp = new Map<string, RateLimitEntry>()
-const revokedJtis = new Map<string, number>() // jti -> exp (unix seconds)
 
 function loadGuests(): GuestRecord[] {
   const raw = readFileSync(join(process.cwd(), "src/data/guests.json"), "utf8")
@@ -44,14 +36,6 @@ function getPasscode(): string | null {
   return raw && raw.length > 0 ? raw : null
 }
 
-function getSigningSecret(passcode: string): Buffer {
-  const explicit = process.env.GUESTS_SESSION_SECRET?.trim()
-  if (explicit && explicit.length >= 32) {
-    return createHash("sha256").update(`hw-session-key::${explicit}`, "utf8").digest()
-  }
-  return createHash("sha256").update(`hw-session-key::${passcode}`, "utf8").digest()
-}
-
 function derivePasscodeKey(value: string, salt: Buffer): Buffer {
   return scryptSync(value, salt, 32, { N: 16384, r: 8, p: 1 })
 }
@@ -61,59 +45,6 @@ function safeComparePasscode(input: string, expected: string): boolean {
   const a = derivePasscodeKey(input, salt)
   const b = derivePasscodeKey(expected, salt)
   return timingSafeEqual(a, b)
-}
-
-interface SessionPayload {
-  v: 1
-  jti: string
-  iat: number
-  exp: number
-}
-
-function createSessionToken(secret: Buffer): string {
-  const now = Math.floor(Date.now() / 1000)
-  const payloadObj: SessionPayload = {
-    v: 1,
-    jti: randomBytes(16).toString("hex"),
-    iat: now,
-    exp: now + SESSION_TTL_SECONDS,
-  }
-  const payload = Buffer.from(JSON.stringify(payloadObj), "utf8").toString("base64url")
-  const sig = createHmac("sha256", secret).update(payload).digest("base64url")
-  return `${payload}.${sig}`
-}
-
-function verifySessionToken(token: string, secret: Buffer): SessionPayload | null {
-  const parts = token.split(".")
-  if (parts.length !== 2) return null
-  const [payload, sig] = parts
-  if (!payload || !sig) return null
-
-  const expectedSig = createHmac("sha256", secret).update(payload).digest("base64url")
-  const sigBuf = Buffer.from(sig, "utf8")
-  const expBuf = Buffer.from(expectedSig, "utf8")
-  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
-    return null
-  }
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    ) as Partial<SessionPayload>
-    const now = Math.floor(Date.now() / 1000)
-    if (
-      parsed.v !== 1 ||
-      typeof parsed.jti !== "string" ||
-      typeof parsed.exp !== "number" ||
-      parsed.exp <= now
-    ) {
-      return null
-    }
-    if (revokedJtis.has(parsed.jti)) return null
-    return parsed as SessionPayload
-  } catch {
-    return null
-  }
 }
 
 function pruneMaps(): void {
@@ -128,27 +59,6 @@ function pruneMaps(): void {
       rateLimitByIp.clear()
     }
   }
-  const nowSec = Math.floor(nowMs / 1000)
-  for (const [jti, exp] of revokedJtis) {
-    if (exp <= nowSec) revokedJtis.delete(jti)
-  }
-}
-
-function parseCookie(header: string | null, name: string): string | null {
-  if (!header) return null
-  for (const part of header.split(";")) {
-    const idx = part.indexOf("=")
-    if (idx === -1) continue
-    const key = part.slice(0, idx).trim()
-    if (key === name) {
-      try {
-        return decodeURIComponent(part.slice(idx + 1).trim())
-      } catch {
-        return null
-      }
-    }
-  }
-  return null
 }
 
 function isSecureRequest(request: Request): boolean {
@@ -161,18 +71,14 @@ function isSecureRequest(request: Request): boolean {
   }
 }
 
-function getCookieName(secure: boolean): string {
-  return secure ? HTTPS_COOKIE_NAME : HTTP_COOKIE_NAME
-}
-
-function buildSessionCookie(value: string, maxAge: number, secure: boolean): string {
-  const name = getCookieName(secure)
+function buildClearLegacyCookie(secure: boolean): string {
+  const name = secure ? HTTPS_COOKIE_NAME : HTTP_COOKIE_NAME
   const attrs = [
-    `${name}=${encodeURIComponent(value)}`,
+    `${name}=`,
     "Path=/",
     "HttpOnly",
     "SameSite=Strict",
-    `Max-Age=${maxAge}`,
+    "Max-Age=0",
   ]
   if (secure) attrs.push("Secure")
   return attrs.join("; ")
@@ -242,6 +148,8 @@ function jsonResponse(
 
 export async function GET(request: Request): Promise<Response> {
   pruneMaps()
+  const secure = isSecureRequest(request)
+  const clearCookie = buildClearLegacyCookie(secure)
   const passcode = getPasscode()
   if (!passcode) {
     return jsonResponse(
@@ -251,22 +159,14 @@ export async function GET(request: Request): Promise<Response> {
         error: "Server passcode is not configured. Set GUESTS_PASSCODE in Vercel environment variables.",
       },
       503,
+      { "set-cookie": clearCookie },
     )
   }
 
-  const secure = isSecureRequest(request)
-  const secret = getSigningSecret(passcode)
-  const token = parseCookie(request.headers.get("cookie"), getCookieName(secure))
-  if (!token || !verifySessionToken(token, secret)) {
-    return jsonResponse({ authenticated: false, configured: true }, 401)
-  }
-
-  try {
-    const guests = loadGuests()
-    return jsonResponse({ authenticated: true, configured: true, guests }, 200)
-  } catch {
-    return jsonResponse({ error: "Failed to load guest list" }, 500)
-  }
+  // Never auto-authenticate or return guests on GET; passcode via POST is required on every visit.
+  return jsonResponse({ authenticated: false, configured: true }, 401, {
+    "set-cookie": clearCookie,
+  })
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -357,16 +257,14 @@ export async function POST(request: Request): Promise<Response> {
   rateLimitByIp.delete(ip)
 
   const secure = isSecureRequest(request)
-  const secret = getSigningSecret(passcode)
-  const token = createSessionToken(secret)
-  const cookie = buildSessionCookie(token, SESSION_TTL_SECONDS, secure)
+  const clearCookie = buildClearLegacyCookie(secure)
 
   try {
     const guests = loadGuests()
     return jsonResponse(
       { authenticated: true, configured: true, guests },
       200,
-      { "set-cookie": cookie },
+      { "set-cookie": clearCookie },
     )
   } catch {
     return jsonResponse({ error: "Failed to load guest list" }, 500)
@@ -379,16 +277,7 @@ export async function DELETE(request: Request): Promise<Response> {
   }
 
   const secure = isSecureRequest(request)
-  const passcode = getPasscode()
-  if (passcode) {
-    const secret = getSigningSecret(passcode)
-    const token = parseCookie(request.headers.get("cookie"), getCookieName(secure))
-    const session = token ? verifySessionToken(token, secret) : null
-    if (session) {
-      revokedJtis.set(session.jti, session.exp)
-    }
-  }
-
-  const cookie = buildSessionCookie("", 0, secure)
-  return jsonResponse({ authenticated: false }, 200, { "set-cookie": cookie })
+  return jsonResponse({ authenticated: false }, 200, {
+    "set-cookie": buildClearLegacyCookie(secure),
+  })
 }
