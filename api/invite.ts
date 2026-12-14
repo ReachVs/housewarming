@@ -127,8 +127,9 @@ function buildNotFoundResponse(): Response {
     main{max-width:420px;width:100%;background:rgba(255,255,255,.86);border:1px solid rgba(167,122,38,.3);border-radius:24px;padding:32px 24px;box-shadow:0 10px 30px rgba(110,59,72,.08)}
     .code{font-size:13px;font-weight:700;letter-spacing:.2em;color:#a77a26;margin:0 0 8px}
     h1{font-size:20px;margin:0 0 10px;color:#94661c;line-height:1.5}
-    p{font-size:14px;line-height:1.65;margin:0 0 22px;opacity:.85}
-    a{display:inline-block;padding:10px 20px;border-radius:12px;background:#a77a26;color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+    p{font-size:14px;line-height:1.65;margin:0;opacity:.85}
+    a{display:inline-block;margin-top:22px;padding:10px 20px;border-radius:12px;background:#a77a26;color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+    a[hidden]{display:none}
     a:hover{background:#94661c}
   </style>
 </head>
@@ -136,11 +137,11 @@ function buildNotFoundResponse(): Response {
   <main>
     <p class="code">404</p>
     <h1>រកមិនឃើញធៀបអញ្ជើញទេ<br />Invitation Not Found</h1>
-    <p>តំណភ្ជាប់អញ្ជើញនេះមិនត្រឹមត្រូវ ឬមិនមានក្នុងបញ្ជីទេ។<br />This invitation link is invalid or does not exist.</p>
-    <a id="invite-home-link" href="/">ទៅកាន់ធៀបអញ្ជើញ / Go to Invitation</a>
+    <p>តំណភ្ជាប់អញ្ជើញនេះមិនត្រឹមត្រូវ ឬមិនមានក្នុងបញ្ជីទេ។ សូមបើកតំណភ្ជាប់ផ្ទាល់ខ្លួនដែលម្ចាស់កម្មវិធីបានផ្ញើជូន។<br />This invitation link is invalid. Please open the personal link sent by the host.</p>
+    <a id="invite-home-link" hidden>ត្រឡប់ទៅធៀបអញ្ជើញរបស់អ្នក / Return to Your Invitation</a>
   </main>
   <script>
-    (function(){try{localStorage.removeItem("${LAST_INVITE_STORAGE_KEY}");var id=sessionStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){var a=document.getElementById("invite-home-link");if(a){a.href="/invite/"+encodeURIComponent(id);a.textContent="ត្រឡប់ទៅធៀបអញ្ជើញរបស់អ្នក / Return to Your Invitation";}}}catch(e){}})();
+    (function(){try{localStorage.removeItem("${LAST_INVITE_STORAGE_KEY}");var id=sessionStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){var a=document.getElementById("invite-home-link");if(a){a.href="/invite/"+encodeURIComponent(id);a.hidden=false;}}}catch(e){}})();
   </script>
 </body>
 </html>`
@@ -260,6 +261,11 @@ export async function GET(request: Request): Promise<Response> {
       html = html.replace(
         "</head>",
         `    <script>window.__INVITE_GUEST__ = ${safeJson};${idAssignment}</script>\n  </head>`,
+      )
+    } else {
+      html = html.replace(
+        "</head>",
+        `    <script>(function(){try{var id=sessionStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){window.location.replace("/invite/"+encodeURIComponent(id));}}catch(e){}})();</script>\n  </head>`,
       )
     }
 

@@ -27,7 +27,7 @@ export const COPY = {
     heroTitle: "សូមគោរពអញ្ជើញ",
     subtitle: "",
     cardTitle: "ពិធីឡើងគេហដ្ឋានថ្មី",
-    guestName: "លោក អីក៏បានអោយតែមក",
+    guestName: "ភ្ញៀវកិត្តិយស",
     openInvitation: "បើកធៀបអញ្ជើញ",
     scrollHintKh: "សូមអូសចុះក្រោម",
     scrollHintSub: "Scroll down",
