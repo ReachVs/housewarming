@@ -11,6 +11,8 @@ const HTTP_COOKIE_NAME = "hw_guests_session"
 const HTTPS_COOKIE_NAME = "__Host-hw_guests_session"
 const MAX_FAILED_ATTEMPTS = 5
 const LOCKOUT_MS = 5 * 60 * 1000 // 5 minutes
+const REQ_WINDOW_MS = 60 * 1000 // 1 minute
+const MAX_REQ_PER_WINDOW = 15 // Max requests per IP per minute (before scrypt)
 const MAX_BODY_BYTES = 2048
 const MAX_PASSCODE_LENGTH = 256
 const MAX_TRACKED_IPS = 2000
@@ -20,7 +22,13 @@ interface RateLimitEntry {
   lockedUntil: number
 }
 
+interface RequestWindowEntry {
+  count: number
+  resetAt: number
+}
+
 const rateLimitByIp = new Map<string, RateLimitEntry>()
+const requestWindowByIp = new Map<string, RequestWindowEntry>()
 
 function loadGuests(): GuestRecord[] {
   const raw = readFileSync(join(process.cwd(), "src/data/guests.json"), "utf8")
@@ -59,6 +67,30 @@ function pruneMaps(): void {
       rateLimitByIp.clear()
     }
   }
+  if (requestWindowByIp.size > MAX_TRACKED_IPS) {
+    for (const [ip, entry] of requestWindowByIp) {
+      if (entry.resetAt <= nowMs) {
+        requestWindowByIp.delete(ip)
+      }
+    }
+    if (requestWindowByIp.size > MAX_TRACKED_IPS) {
+      requestWindowByIp.clear()
+    }
+  }
+}
+
+function checkRequestRateLimit(ip: string): number | null {
+  const now = Date.now()
+  const existing = requestWindowByIp.get(ip)
+  if (!existing || existing.resetAt <= now) {
+    requestWindowByIp.set(ip, { count: 1, resetAt: now + REQ_WINDOW_MS })
+    return null
+  }
+  existing.count += 1
+  if (existing.count > MAX_REQ_PER_WINDOW) {
+    return Math.max(1, Math.ceil((existing.resetAt - now) / 1000))
+  }
+  return null
 }
 
 function isSecureRequest(request: Request): boolean {
@@ -148,6 +180,15 @@ function jsonResponse(
 
 export async function GET(request: Request): Promise<Response> {
   pruneMaps()
+  const retryAfter = checkRequestRateLimit(getClientIp(request))
+  if (retryAfter !== null) {
+    return jsonResponse(
+      { authenticated: false, error: `Too many requests. Please try again in ${retryAfter}s.` },
+      429,
+      { "retry-after": String(retryAfter) },
+    )
+  }
+
   const secure = isSecureRequest(request)
   const clearCookie = buildClearLegacyCookie(secure)
   const passcode = getPasscode()
@@ -172,6 +213,16 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   pruneMaps()
 
+  const ip = getClientIp(request)
+  const retryAfter = checkRequestRateLimit(ip)
+  if (retryAfter !== null) {
+    return jsonResponse(
+      { authenticated: false, error: `Too many requests. Please try again in ${retryAfter}s.` },
+      429,
+      { "retry-after": String(retryAfter) },
+    )
+  }
+
   if (!isValidSameOrigin(request)) {
     return jsonResponse({ authenticated: false, error: "Forbidden origin" }, 403)
   }
@@ -193,7 +244,6 @@ export async function POST(request: Request): Promise<Response> {
     )
   }
 
-  const ip = getClientIp(request)
   const now = Date.now()
   const entry = rateLimitByIp.get(ip)
   if (entry && entry.lockedUntil > now) {

@@ -5,9 +5,12 @@ export interface GuestEntry {
   name: string
 }
 
+const LAST_INVITE_STORAGE_KEY = "hw_last_invite_id"
+
 declare global {
   interface Window {
     __INVITE_GUEST__?: string
+    __INVITE_ID__?: string
   }
 }
 
@@ -20,6 +23,16 @@ declare global {
  */
 export function resolveGuestNameFromLocation(): string {
   if (typeof window === "undefined") return COPY.kh.guestName
+
+  const injectedId =
+    typeof window.__INVITE_ID__ === "string" ? window.__INVITE_ID__.trim() : ""
+  if (injectedId && /^[a-z0-9_-]{1,32}$/i.test(injectedId)) {
+    try {
+      window.localStorage.setItem(LAST_INVITE_STORAGE_KEY, injectedId)
+    } catch {
+      // Ignore storage restrictions (e.g. private browsing)
+    }
+  }
 
   const injected = typeof window.__INVITE_GUEST__ === "string" ? window.__INVITE_GUEST__.trim() : ""
   if (injected) return injected.slice(0, 140)

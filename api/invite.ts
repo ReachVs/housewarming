@@ -8,7 +8,38 @@ interface GuestRecord {
 
 const SITE_NAME = "ពិធីឡើងគេហដ្ឋានថ្មី"
 const DEFAULT_TITLE = "ពិធីឡើងគេហដ្ឋានថ្មី"
-const DEFAULT_DESCRIPTION = "សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃសុក្រ ទី២៥ ខែធ្នូ ឆ្នាំ២០២៦"
+const DEFAULT_DESCRIPTION = "សូមគោរពអញ្ជើញភ្ញៀវកិត្តិយស — ថ្ងៃចន្ទ ទី៨ ខែមីនា ឆ្នាំ២០២៧"
+const INVITE_RATE_WINDOW_MS = 60 * 1000
+const INVITE_MAX_REQ_PER_WINDOW = 60
+const INVITE_MAX_TRACKED_IPS = 4000
+
+const inviteRateByIp = new Map<string, { count: number; resetAt: number }>()
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for")
+  if (forwarded) return forwarded.split(",")[0].trim()
+  return request.headers.get("x-real-ip")?.trim() || "unknown"
+}
+
+function checkInviteRateLimit(ip: string): number | null {
+  const now = Date.now()
+  if (inviteRateByIp.size > INVITE_MAX_TRACKED_IPS) {
+    for (const [k, v] of inviteRateByIp) {
+      if (v.resetAt <= now) inviteRateByIp.delete(k)
+    }
+    if (inviteRateByIp.size > INVITE_MAX_TRACKED_IPS) inviteRateByIp.clear()
+  }
+  const existing = inviteRateByIp.get(ip)
+  if (!existing || existing.resetAt <= now) {
+    inviteRateByIp.set(ip, { count: 1, resetAt: now + INVITE_RATE_WINDOW_MS })
+    return null
+  }
+  existing.count += 1
+  if (existing.count > INVITE_MAX_REQ_PER_WINDOW) {
+    return Math.max(1, Math.ceil((existing.resetAt - now) / 1000))
+  }
+  return null
+}
 
 function loadGuestMap(): Map<string, string> {
   try {
@@ -30,22 +61,102 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
 }
 
-function resolveGuestName(url: URL): string | null {
-  const pathMatch = url.pathname.match(/^\/invite\/([^/]+)\/?$/i)
-  const code =
-    url.searchParams.get("code") ??
-    url.searchParams.get("g") ??
-    (pathMatch ? decodeURIComponent(pathMatch[1]) : null)
+interface GuestResolution {
+  guestName: string | null
+  matchedId: string | null
+  redirectToId: string | null
+  notFound: boolean
+}
 
-  if (code) {
-    const matched = GUEST_BY_ID.get(code.trim().toLowerCase())
-    if (matched) return matched
+const LAST_INVITE_STORAGE_KEY = "hw_last_invite_id"
+
+function resolveGuest(url: URL): GuestResolution {
+  const pathMatch = url.pathname.match(/^\/invite\/([^/]+)\/?$/i)
+  let pathCode: string | null = null
+  if (pathMatch) {
+    try {
+      pathCode = decodeURIComponent(pathMatch[1])
+    } catch {
+      return { guestName: null, matchedId: null, redirectToId: null, notFound: true }
+    }
+  }
+
+  const code = url.searchParams.get("code") ?? url.searchParams.get("g") ?? pathCode
+
+  if (code !== null) {
+    const normalized = code.trim().toLowerCase()
+    const matched = normalized ? GUEST_BY_ID.get(normalized) : undefined
+    if (matched) {
+      return { guestName: matched, matchedId: normalized, redirectToId: null, notFound: false }
+    }
+
+    // Auto-fix leading-zero typos for numeric guest IDs (e.g. /invite/6 -> /invite/006)
+    if (/^\d{1,3}$/.test(normalized)) {
+      const padded = normalized.padStart(3, "0")
+      if (GUEST_BY_ID.has(padded)) {
+        return { guestName: null, matchedId: null, redirectToId: padded, notFound: false }
+      }
+    }
+
+    return { guestName: null, matchedId: null, redirectToId: null, notFound: true }
   }
 
   const direct = url.searchParams.get("guest")?.trim()
-  if (direct) return direct.slice(0, 140)
+  if (direct) {
+    return {
+      guestName: direct.slice(0, 140),
+      matchedId: null,
+      redirectToId: null,
+      notFound: false,
+    }
+  }
 
-  return null
+  return { guestName: null, matchedId: null, redirectToId: null, notFound: false }
+}
+
+function buildNotFoundResponse(): Response {
+  const html = `<!doctype html>
+<html lang="km">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>404 — ${escapeHtml(DEFAULT_TITLE)}</title>
+  <style>
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#fbf7ef 0%,#f9f1ea 55%,#f3dfdd 100%);color:#6e3b48;text-align:center}
+    main{max-width:420px;width:100%;background:rgba(255,255,255,.86);border:1px solid rgba(167,122,38,.3);border-radius:24px;padding:32px 24px;box-shadow:0 10px 30px rgba(110,59,72,.08)}
+    .code{font-size:13px;font-weight:700;letter-spacing:.2em;color:#a77a26;margin:0 0 8px}
+    h1{font-size:20px;margin:0 0 10px;color:#94661c;line-height:1.5}
+    p{font-size:14px;line-height:1.65;margin:0 0 22px;opacity:.85}
+    a{display:inline-block;padding:10px 20px;border-radius:12px;background:#a77a26;color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+    a:hover{background:#94661c}
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code">404</p>
+    <h1>រកមិនឃើញធៀបអញ្ជើញទេ<br />Invitation Not Found</h1>
+    <p>តំណភ្ជាប់អញ្ជើញនេះមិនត្រឹមត្រូវ ឬមិនមានក្នុងបញ្ជីទេ។<br />This invitation link is invalid or does not exist.</p>
+    <a id="invite-home-link" href="/">ទៅកាន់ធៀបអញ្ជើញ / Go to Invitation</a>
+  </main>
+  <script>
+    (function(){try{var id=localStorage.getItem("${LAST_INVITE_STORAGE_KEY}");if(id&&/^[a-z0-9_-]{1,32}$/i.test(id)){var a=document.getElementById("invite-home-link");if(a){a.href="/invite/"+encodeURIComponent(id);a.textContent="ត្រឡប់ទៅធៀបអញ្ជើញរបស់អ្នក / Return to Your Invitation";}}}catch(e){}})();
+  </script>
+</body>
+</html>`
+
+  return new Response(html, {
+    status: 404,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, s-maxage=300",
+      "x-robots-tag": "noindex, nofollow, noarchive",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
+    },
+  })
 }
 
 function getOrigin(request: Request, url: URL): string {
@@ -68,9 +179,40 @@ async function loadIndexHtml(origin: string): Promise<string> {
 
 export async function GET(request: Request): Promise<Response> {
   try {
+    const retryAfter = checkInviteRateLimit(getClientIp(request))
+    if (retryAfter !== null) {
+      return new Response("Too Many Requests", {
+        status: 429,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "retry-after": String(retryAfter),
+          "cache-control": "no-store",
+        },
+      })
+    }
+
     const url = new URL(request.url)
+    if (url.search.length > 512) {
+      return new Response("URI Too Long", {
+        status: 414,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+      })
+    }
+
     const origin = getOrigin(request, url)
-    const guestName = resolveGuestName(url)
+    const { guestName, matchedId, redirectToId, notFound } = resolveGuest(url)
+    if (redirectToId) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `/invite/${encodeURIComponent(redirectToId)}`,
+          "cache-control": "public, s-maxage=3600",
+        },
+      })
+    }
+    if (notFound) {
+      return buildNotFoundResponse()
+    }
 
     const title = DEFAULT_TITLE
     const description = guestName ? `សូមគោរពអញ្ជើញ ${guestName}` : DEFAULT_DESCRIPTION
@@ -112,9 +254,12 @@ export async function GET(request: Request): Promise<Response> {
         .replace(/&/g, "\\u0026")
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029")
+      const idAssignment = matchedId
+        ? ` window.__INVITE_ID__ = ${JSON.stringify(matchedId)};`
+        : ""
       html = html.replace(
         "</head>",
-        `    <script>window.__INVITE_GUEST__ = ${safeJson};</script>\n  </head>`,
+        `    <script>window.__INVITE_GUEST__ = ${safeJson};${idAssignment}</script>\n  </head>`,
       )
     }
 
@@ -123,6 +268,10 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "SAMEORIGIN",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
       },
     })
   } catch (err) {
